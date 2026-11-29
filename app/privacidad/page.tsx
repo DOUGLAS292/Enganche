@@ -44,7 +44,7 @@ export default function PrivacidadPage() {
           envío de códigos de verificación cuando esté activo), y con autoridades solo ante un requerimiento
           legal válido. También usamos el píxel de Meta (Facebook e Instagram) para medir cuántas personas
           llegan desde nuestros anuncios y completan el registro: registra la visita y el registro con datos
-          técnicos del navegador, y no le enviamos tu celular, nombre ni documento.
+          técnicos del navegador (desde tu navegador y desde nuestro servidor), y no le enviamos tu celular, nombre ni documento.
         </Clausula>
 
         <Clausula titulo="5. Seguridad de la información">

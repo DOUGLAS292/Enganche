@@ -85,9 +85,16 @@ vidrio en **todo Colombia**. Lanzamiento nacional (ver `docs/SPEC.md`).
 - Código listo en la app: `app/MetaPixel.tsx` carga el píxel si existe
   `NEXT_PUBLIC_META_PIXEL_ID`, y `app/registro/RegistroForm.tsx` envía el
   evento `CompleteRegistration` al crear la cuenta (sin datos personales).
-- **Pendiente:** el negocio enganche.app debe aceptar los términos del píxel en
-  Events Manager; luego crear el píxel, poner su ID en la variable
-  `NEXT_PUBLIC_META_PIXEL_ID` de Vercel y volver a desplegar.
+- API de conversiones (29 nov 2026): `lib/metaCapi.ts` manda el mismo
+  `CompleteRegistration` desde el servidor (`app/api/auth/registro/route.ts`)
+  con el mismo `event_id` que el navegador, para que Meta lo cuente una vez.
+  Solo IP, navegador, cookies `_fbp`/`_fbc` y el id interno cifrado; nunca
+  celular, nombre ni documento. Requiere `META_CAPI_TOKEN` en Vercel.
+- **Pendiente (bloqueo real, 29 nov):** crear el píxel desde la conexión de
+  Claude falla con "Business has not accepted Pixel Terms of Service". Douglas
+  debe aceptar los términos del píxel en Events Manager del negocio
+  enganche.app; luego crear el píxel, poner su ID en `NEXT_PUBLIC_META_PIXEL_ID`
+  y el token en `META_CAPI_TOKEN` en Vercel, y volver a desplegar.
 - Con el píxel funcionando: crear una campaña nueva optimizada para registros,
   públicos similares a los registrados y retargeting a quien vio el video.
 

@@ -74,7 +74,7 @@ export default function RegistroForm({ celular }: { celular: string }) {
       // Le avisa a Meta que la cuenta quedó creada, para que las campañas
       // optimicen por registros y no solo por clics. Solo va el tipo de
       // usuario, nunca datos personales.
-      registrarEventoMeta("CompleteRegistration", { content_name: tipoUsuario });
+      registrarEventoMeta("CompleteRegistration", { content_name: tipoUsuario }, data.eventIdMeta);
       // Pide el permiso de ubicación justo al quedar registrado — es la
       // única vez que estamos seguros de tener a la persona activamente
       // completando un formulario, el mejor momento para pedirlo.

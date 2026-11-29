@@ -9,7 +9,10 @@ declare global {
 
 // Nunca enviar aquí datos personales (celular, nombre, documento): Meta solo
 // necesita saber que el evento ocurrió para optimizar las campañas.
-export function registrarEventoMeta(evento: string, datos?: Record<string, string | number>) {
+// eventId: el mismo id que el servidor manda por la API de conversiones
+// (lib/metaCapi.ts), para que Meta no cuente el evento dos veces.
+export function registrarEventoMeta(evento: string, datos?: Record<string, string | number>, eventId?: string) {
   if (typeof window === "undefined") return;
-  window.fbq?.("track", evento, datos);
+  if (eventId) window.fbq?.("track", evento, datos, { eventID: eventId });
+  else window.fbq?.("track", evento, datos);
 }
