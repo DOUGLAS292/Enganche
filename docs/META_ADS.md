@@ -90,17 +90,17 @@ vidrio en **todo Colombia**. Lanzamiento nacional (ver `docs/SPEC.md`).
   con el mismo `event_id` que el navegador, para que Meta lo cuente una vez.
   Solo IP, navegador, cookies `_fbp`/`_fbc` y el id interno cifrado; nunca
   celular, nombre ni documento. Requiere `META_CAPI_TOKEN` en Vercel.
-- **Pendiente (bloqueo real, 29 nov):** crear el píxel desde la conexión de
-  Claude falla con "Business has not accepted Pixel Terms of Service". Douglas
-  debe aceptar los términos del píxel en Events Manager del negocio
-  enganche.app; luego crear el píxel, poner su ID en `NEXT_PUBLIC_META_PIXEL_ID`
-  y el token en `META_CAPI_TOKEN` en Vercel, y volver a desplegar.
+- Píxel creado el 29 nov 2026 por Douglas (tras aceptar los términos):
+  **"Enganche Web", ID 2239314456929900**, del negocio enganche.app y conectado
+  a la cuenta publicitaria. Ese ID va en `NEXT_PUBLIC_META_PIXEL_ID` en Vercel.
+- **Pendiente:** `NEXT_PUBLIC_META_PIXEL_ID=2239314456929900` y
+  `META_CAPI_TOKEN` (sensible) en Vercel, fusionar el PR #11 y desplegar.
 - Con el píxel funcionando: crear una campaña nueva optimizada para registros,
   públicos similares a los registrados y retargeting a quien vio el video.
 
 ## Pendientes
 
-1. Aceptar términos del píxel y configurar `NEXT_PUBLIC_META_PIXEL_ID`.
+1. Configurar `NEXT_PUBLIC_META_PIXEL_ID=2239314456929900` y `META_CAPI_TOKEN` en Vercel, fusionar PR #11.
 2. Subir el video del reel a la cuenta publicitaria para crear un anuncio con
    `https://www.enganchecolombia.com`.
 3. 30 nov 2026: comparar registros diarios (Supabase) con clics de Meta.
