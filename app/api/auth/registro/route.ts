@@ -1,7 +1,9 @@
-import { NextResponse } from "next/server";
+import { randomUUID } from "node:crypto";
+import { NextResponse, after } from "next/server";
 import { query } from "@/lib/db";
 import { crearSesion, limpiarTelefonoVerificado, obtenerTelefonoVerificado } from "@/lib/auth/session";
 import { normalizarCiudad } from "@/lib/constants/regiones";
+import { enviarEventoServidorMeta } from "@/lib/metaCapi";
 
 const TIPOS_USUARIO = ["empresa", "taller", "independiente"];
 const OFRECE = ["produccion", "instalacion", "ambos"];
@@ -71,5 +73,20 @@ export async function POST(request: Request) {
   await crearSesion(creado.rows[0].id);
   await limpiarTelefonoVerificado();
 
-  return NextResponse.json({ ok: true });
+  // Registro para Meta también desde el servidor (API de conversiones). El
+  // navegador manda el mismo evento con este eventId y Meta lo cuenta una
+  // sola vez. Va después de responder, para no demorar el registro.
+  const eventIdMeta = randomUUID();
+  const usuarioId = creado.rows[0].id;
+  after(() =>
+    enviarEventoServidorMeta({
+      request,
+      evento: "CompleteRegistration",
+      eventId: eventIdMeta,
+      usuarioId,
+      datos: { content_name: tipoUsuario },
+    })
+  );
+
+  return NextResponse.json({ ok: true, eventIdMeta });
 }
