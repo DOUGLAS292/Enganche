@@ -17,6 +17,7 @@ export default function Entrar() {
   const [error, setError] = useState<string | null>(null);
   const [codigoDesarrollo, setCodigoDesarrollo] = useState<string | null>(null);
   const [canales, setCanales] = useState<Canal[]>([]);
+  const [canalUsado, setCanalUsado] = useState<Canal | null>(null);
 
   useEffect(() => {
     fetch("/api/auth/otp/canales")
@@ -41,6 +42,7 @@ export default function Entrar() {
       }
       setCelular(data.celular);
       setCodigoDesarrollo(data.codigoDesarrollo ?? null);
+      setCanalUsado(data.canal === "whatsapp" || data.canal === "sms" ? data.canal : null);
       setPaso("codigo");
     } catch {
       setError("Error de conexión. Intenta de nuevo.");
@@ -124,7 +126,9 @@ export default function Entrar() {
 
       {paso === "codigo" && (
         <form onSubmit={verificarCodigo}>
-          <p style={{ color: "var(--color-mist)" }}>Escribe el código de 6 dígitos que te llegó al {celular}.</p>
+          <p style={{ color: "var(--color-mist)" }}>
+            Escribe el código de 6 dígitos que te llegó {canalUsado ? `por ${ETIQUETA[canalUsado]} ` : ""}al {celular}.
+          </p>
           {codigoDesarrollo && (
             <p style={{ color: "var(--color-acento-claro)", fontSize: 13 }}>
               Modo desarrollo (ningún canal configurado) — tu código es <strong>{codigoDesarrollo}</strong>
