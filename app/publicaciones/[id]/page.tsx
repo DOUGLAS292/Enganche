@@ -9,6 +9,8 @@ import { valorUrgenteVigente } from "@/lib/pagos/precioUrgente";
 import AccionesAutor from "./AccionesAutor";
 import AccionPostulante from "./AccionPostulante";
 import AccionesCompletada from "./AccionesCompletada";
+import Adjuntos from "./Adjuntos";
+import { adjuntosConfigurados, listarAdjuntos, puedeEditarAdjuntos, puedeVerAdjuntos } from "@/lib/storage/adjuntos";
 
 const NIVEL_ETIQUETA: Record<string, string> = {
   tradicional: "Nivel 1 · Tradicional",
@@ -63,7 +65,13 @@ type Postulante = {
   verificado: boolean;
 };
 
-export default async function PublicacionDetalle({ params }: { params: Promise<{ id: string }> }) {
+export default async function PublicacionDetalle({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ avisoAdjuntos?: string }>;
+}) {
   const usuarioId = await obtenerUsuarioIdDeSesion();
   if (!usuarioId) {
     redirect("/entrar");
@@ -90,6 +98,16 @@ export default async function PublicacionDetalle({ params }: { params: Promise<{
 
   const esAutor = publicacion.autor_id === usuarioId;
   const esGanador = publicacion.ganador_id === usuarioId;
+
+  // Planos y fotos: visibles para todos mientras la oferta está abierta; luego
+  // solo para el autor, el elegido y los administradores.
+  const esAdmin = Boolean(
+    (await query<{ es_admin: boolean }>("select es_admin from usuarios where id = $1", [usuarioId])).rows[0]?.es_admin
+  );
+  const veAdjuntos = puedeVerAdjuntos(publicacion, usuarioId, esAdmin);
+  const adjuntos = veAdjuntos ? await listarAdjuntos(id, esAutor) : [];
+  const editaAdjuntos = puedeEditarAdjuntos(publicacion, usuarioId);
+  const avisoFalloAdjuntos = esAutor && (await searchParams).avisoAdjuntos === "fallo";
 
   let postulantes: Postulante[] = [];
   let miPostulacion: { estado: string } | null = null;
@@ -211,6 +229,16 @@ export default async function PublicacionDetalle({ params }: { params: Promise<{
         <Fila etiqueta="Requiere seguridad" valor={publicacion.requiere_seguridad ? "Sí" : "No"} />
         <Fila etiqueta="Publicada" valor={formatFecha(publicacion.creado_en)} />
       </div>
+
+      {veAdjuntos && (
+        <Adjuntos
+          publicacionId={publicacion.id}
+          adjuntosIniciales={adjuntos}
+          puedeEditar={editaAdjuntos}
+          subidaActiva={adjuntosConfigurados()}
+          avisoFallo={avisoFalloAdjuntos}
+        />
+      )}
 
       <div className="panel" style={{ marginTop: 16, padding: "14px 16px" }}>
         <p style={{ margin: 0, fontSize: 13, color: "var(--color-mist)" }}>Publicada por</p>
