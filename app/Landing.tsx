@@ -1,7 +1,10 @@
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import { formatCOP } from "@/lib/format";
 import { valorUrgenteVigente } from "@/lib/pagos/precioUrgente";
 import InstalarApp from "./InstalarApp";
+import DemoCelular from "./DemoCelular";
+import RevelarAlBajar from "./RevelarAlBajar";
 
 // Página de presentación para quien todavía no ha iniciado sesión.
 // Todo el contenido refleja las reglas reales de la plataforma
@@ -26,6 +29,52 @@ const PASOS = [
   { n: "03", t: "Elige y coordina", d: "Revisa historial y calificaciones. Los celulares se revelan en el chat al elegir." },
   { n: "04", t: "Completa y califica", d: "Ambos se califican. Tu reputación crece con cada trabajo." },
 ];
+
+const VALORES = [
+  { ico: "🤝", t: "Palabra que se cumple", d: "Lo acordado queda escrito en el chat, de lado y lado." },
+  { ico: "⭐", t: "Respeto entre colegas", d: "Calificaciones honestas después de cada trabajo." },
+  { ico: "🛠️", t: "Trabajo bien hecho", d: "30 días de garantía y una reputación que todos ven." },
+  { ico: "💪", t: "El oficio se valora", d: "Quien publica pone el valor y se postula quien lo acepta. Sin regateo." },
+];
+
+// Red del gremio: Enganche al centro y los oficios alrededor, unidos por
+// hilos con pulsos de luz (decorativo; se queda quieta con "reducir movimiento").
+const NODOS = [
+  { t: "Talleres", x: 50, y: 9 },
+  { t: "Instaladores", x: 88, y: 30 },
+  { t: "Vidrieros", x: 86, y: 72 },
+  { t: "Constructoras", x: 50, y: 92 },
+  { t: "Aluminieros", x: 13, y: 72 },
+  { t: "Empresas", x: 13, y: 30 },
+];
+
+function Red() {
+  return (
+    <div className="landing__red-gremio" aria-hidden="true">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+        {NODOS.map((n, i) => (
+          <line key={`c${i}`} className="landing__hilo" x1="50" y1="50" x2={n.x} y2={n.y} style={{ ["--i" as string]: i } as CSSProperties} />
+        ))}
+        {NODOS.map((n, i) => {
+          const m = NODOS[(i + 1) % NODOS.length];
+          return <line key={`a${i}`} className="landing__hilo landing__hilo--anillo" x1={n.x} y1={n.y} x2={m.x} y2={m.y} />;
+        })}
+      </svg>
+      <span className="landing__nodo landing__nodo--centro">
+        Enganche<b>.</b>
+      </span>
+      {NODOS.map((n, i) => (
+        <span
+          key={n.t}
+          className="landing__nodo"
+          style={{ left: `${n.x}%`, top: `${n.y}%`, ["--i" as string]: i } as CSSProperties}
+        >
+          {n.t}
+        </span>
+      ))}
+    </div>
+  );
+}
 
 const trazo = {
   fill: "none",
@@ -82,10 +131,15 @@ export default function Landing() {
 
       {/* ---------- HERO ---------- */}
       <section className="landing__hero">
+        <div className="landing__vidrios" aria-hidden="true">
+          <span /> <span /> <span /> <span />
+        </div>
         <div className="landing__hero-texto">
           <span className="chip-tecnico">Sistemas de aluminio y vidrio · Colombia</span>
           <h1 className="landing__titulo">
-            Todo el gremio del aluminio y vidrio, <em>enganchado.</em>
+            <span className="landing__linea">Todo el gremio</span>{" "}
+            <span className="landing__linea">del aluminio y vidrio,</span>{" "}
+            <em className="landing__linea">enganchado.</em>
           </h1>
           <p className="landing__bajada">
             Publica lo que necesitas producir o instalar, con tu precio. Talleres, empresas e independientes
@@ -110,43 +164,8 @@ export default function Landing() {
           <InstalarApp />
         </div>
 
-        <div className="landing__telefono" aria-label="Ejemplo de cómo se ve una oferta en Enganche">
-          <div className="landing__pantalla">
-            <p className="landing__pantalla-titulo">Ofertas cerca</p>
-            <p className="landing__ejemplo">Ejemplo</p>
-            <div className="landing__oferta landing__oferta--urgente">
-              <div className="landing__insignias">
-                <span className="landing__insignia landing__insignia--urgente">Urgente</span>
-                <span className="landing__insignia">Instalación</span>
-              </div>
-              <p className="landing__oferta-t">12 ventanas corredizas · conjunto VIS</p>
-              <p className="landing__oferta-d">Jamundí · 4,2 km · entrega 8 días</p>
-              <div className="landing__oferta-pie">
-                <span className="landing__valor">$4.800.000</span>
-                <span className="landing__postular">Postularme</span>
-              </div>
-            </div>
-            <div className="landing__oferta">
-              <div className="landing__insignias">
-                <span className="landing__insignia">Producción</span>
-                <span className="landing__insignia landing__insignia--nivel">Nivel 2</span>
-              </div>
-              <p className="landing__oferta-t">40 m² ventanería Línea Superior</p>
-              <p className="landing__oferta-d">Palmira · 9,8 km · entrega 15 días</p>
-              <div className="landing__oferta-pie">
-                <span className="landing__valor">$9.600.000</span>
-                <span className="landing__postular">Postularme</span>
-              </div>
-            </div>
-          </div>
-          <div className="landing__flotante landing__flotante--a">
-            <strong>Nueva postulación</strong>
-            <span>Un taller cercano se postuló a tu oferta</span>
-          </div>
-          <div className="landing__flotante landing__flotante--b">
-            <strong>⚡ Oferta Urgente</strong>
-            <span>Aviso en el celular a ejecutores cerca de tu obra</span>
-          </div>
+        <div className="landing__demo-col">
+          <DemoCelular />
         </div>
       </section>
 
@@ -167,7 +186,7 @@ export default function Landing() {
         <p className="landing__p">
           Lo que hoy se pierde en grupos de WhatsApp y Facebook, ahora con orden, historial y confianza.
         </p>
-        <div className="landing__pasos">
+        <div className="landing__pasos" data-revelar>
           {PASOS.map((p) => (
             <div key={p.n} className="landing__paso">
               <span className="landing__paso-n">{p.n}</span>
@@ -183,12 +202,41 @@ export default function Landing() {
         </div>
       </section>
 
+      {/* ---------- HERMANDAD ---------- */}
+      <section className="landing__seccion" id="gremio">
+        <div className="landing__hermandad" data-revelar>
+          <div className="landing__hermandad-texto">
+            <span className="landing__kicker">HERMANDAD DEL GREMIO</span>
+            <h2 className="landing__h2 landing__h2--claro">
+              Solos somos un taller. <em>Juntos somos el gremio.</em>
+            </h2>
+            <p className="landing__p landing__p--claro">
+              Enganche nace para que el que produce, el que instala y el que contrata se encuentren, se apoyen y
+              crezcan juntos. Cuando a un colega le sobra trabajo, otro colega lo saca adelante. Así el trabajo se
+              queda en el gremio.
+            </p>
+            <ul className="landing__valores">
+              {VALORES.map((v, i) => (
+                <li key={v.t} style={{ ["--i" as string]: i } as CSSProperties}>
+                  <span className="landing__valor-ico" aria-hidden="true">{v.ico}</span>
+                  <span>
+                    <strong>{v.t}</strong>
+                    {v.d}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <Red />
+        </div>
+      </section>
+
       {/* ---------- PARA QUIÉN ---------- */}
       <section className="landing__seccion">
         <h2 className="landing__h2">
           Tres formas de <span className="landing__azul">engancharte</span>
         </h2>
-        <div className="landing__perfiles">
+        <div className="landing__perfiles" data-revelar>
           <div className="landing__perfil">
             <div className="landing__perfil-vidrio" />
             <h3>Talleres</h3>
@@ -209,7 +257,7 @@ export default function Landing() {
 
       {/* ---------- PRECIO FIJO + NIVELES ---------- */}
       <section className="landing__seccion">
-        <div className="landing__precio">
+        <div className="landing__precio" data-revelar>
           <div>
             <span className="landing__kicker">SIN REGATEO</span>
             <h2 className="landing__h2 landing__h2--claro">Tú pones el precio.</h2>
@@ -245,7 +293,7 @@ export default function Landing() {
       <section className="landing__seccion">
         <h2 className="landing__h2 landing__centro">Solo pagas si trabajas</h2>
         <p className="landing__p landing__centro">Registrarte, publicar y postularte no cuesta nada.</p>
-        <div className="landing__cobros">
+        <div className="landing__cobros" data-revelar>
           <div className="landing__cobro">
             <p className="landing__cobro-t">Usar Enganche</p>
             <p className="landing__cobro-v">$0</p>
@@ -279,7 +327,7 @@ export default function Landing() {
 
       {/* ---------- CTA FINAL ---------- */}
       <section className="landing__seccion">
-        <div className="landing__final">
+        <div className="landing__final" data-revelar>
           <h2>Engánchate hoy. Es gratis.</h2>
           <p>Solo necesitas tu celular. Te llega un código y listo: sin contraseñas, sin complicaciones.</p>
           <Link href="/entrar" className="landing__cta landing__cta--oscuro">
@@ -288,6 +336,7 @@ export default function Landing() {
         </div>
       </section>
 
+      <RevelarAlBajar />
       <footer className="landing__pie">
         <p className="landing__marca">
           Enganche<span>.</span>
