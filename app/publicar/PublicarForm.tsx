@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { PROYECTOS_SUGERIDOS } from "@/lib/constants/proyectos";
 import { minimoPorM2, valorMinimo } from "@/lib/constants/precios";
 import { formatCOP } from "@/lib/format";
+import { ACCEPT_ADJUNTOS, MAXIMO_ADJUNTOS, formatoTamano, subirAdjunto, validarAdjunto } from "@/lib/adjuntosCliente";
 
 const TIPOS = [
   { valor: "instalacion", etiqueta: "Instalación" },
@@ -26,7 +27,7 @@ const LUGARES_FABRICACION = [
 type NivelSistema = keyof typeof PROYECTOS_SUGERIDOS;
 type EstadoUbicacion = "sin_pedir" | "pidiendo" | "lista" | "denegada";
 
-export default function PublicarForm() {
+export default function PublicarForm({ adjuntosActivos }: { adjuntosActivos: boolean }) {
   const router = useRouter();
   const [tipoTrabajo, setTipoTrabajo] = useState<string>("instalacion");
   const [nivelSistema, setNivelSistema] = useState<NivelSistema>("tradicional");
@@ -43,6 +44,25 @@ export default function PublicarForm() {
   const [requiereSeguridad, setRequiereSeguridad] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [cargando, setCargando] = useState(false);
+  const [archivos, setArchivos] = useState<File[]>([]);
+  const [errorArchivos, setErrorArchivos] = useState<string | null>(null);
+  const [progreso, setProgreso] = useState<string | null>(null);
+  const inputArchivos = useRef<HTMLInputElement>(null);
+
+  function elegirArchivos(e: ChangeEvent<HTMLInputElement>) {
+    const nuevos = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    const errores: string[] = [];
+    const validos = nuevos.filter((f) => {
+      const err = validarAdjunto(f);
+      if (err) errores.push(err);
+      return !err;
+    });
+    const todos = [...archivos, ...validos];
+    if (todos.length > MAXIMO_ADJUNTOS) errores.push(`Máximo ${MAXIMO_ADJUNTOS} archivos por oferta.`);
+    setArchivos(todos.slice(0, MAXIMO_ADJUNTOS));
+    setErrorArchivos(errores.length ? errores.join(" ") : null);
+  }
 
   function pedirUbicacion() {
     if (!navigator.geolocation) {
@@ -95,12 +115,21 @@ export default function PublicarForm() {
         setError(data.error ?? "No se pudo publicar.");
         return;
       }
-      router.push(`/publicaciones/${data.id}`);
+      // La oferta ya quedó publicada; ahora se suben los archivos uno por uno.
+      // Si alguno falla, la oferta no se pierde: el autor lo ve avisado en el
+      // detalle y puede reintentarlo ahí mismo.
+      let fallo = false;
+      for (let i = 0; i < archivos.length; i++) {
+        setProgreso(`Subiendo archivo ${i + 1} de ${archivos.length}…`);
+        if (await subirAdjunto(data.id, archivos[i])) fallo = true;
+      }
+      router.push(`/publicaciones/${data.id}${fallo ? "?avisoAdjuntos=fallo" : ""}`);
       router.refresh();
     } catch {
       setError("Error de conexión. Intenta de nuevo.");
     } finally {
       setCargando(false);
+      setProgreso(null);
     }
   }
 
@@ -222,10 +251,55 @@ export default function PublicarForm() {
           Requiere seguridad / registro de acceso
         </label>
 
+        {adjuntosActivos && (
+          <Campo etiqueta="Planos, fotos o medidas (opcional)">
+            <input
+              ref={inputArchivos}
+              type="file"
+              accept={ACCEPT_ADJUNTOS}
+              multiple
+              onChange={elegirArchivos}
+              style={{ display: "none" }}
+            />
+            {archivos.map((f, i) => (
+              <div
+                key={`${f.name}-${i}`}
+                style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", marginBottom: 6, borderRadius: 10, border: "1px solid var(--color-borde)", background: "var(--color-superficie)", fontSize: 13 }}
+              >
+                <span aria-hidden>{f.type === "application/pdf" ? "📄" : "🖼️"}</span>
+                <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.name}</span>
+                <span style={{ color: "var(--color-mist)" }}>{formatoTamano(f.size)}</span>
+                <button
+                  type="button"
+                  aria-label={`Quitar ${f.name}`}
+                  onClick={() => setArchivos((a) => a.filter((_, j) => j !== i))}
+                  style={{ width: 32, height: 32, border: "none", background: "transparent", color: "#dc2626", fontSize: 18, cursor: "pointer" }}
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+            {archivos.length < MAXIMO_ADJUNTOS && (
+              <button
+                type="button"
+                onClick={() => inputArchivos.current?.click()}
+                className="boton-linea"
+                style={{ width: "100%", borderStyle: "dashed" }}
+              >
+                📎 Adjuntar PDF o foto
+              </button>
+            )}
+            <p style={{ margin: "6px 0 0", fontSize: 12, color: "var(--color-mist)" }}>
+              Hasta {MAXIMO_ADJUNTOS} archivos (PDF, JPG o PNG, máx. 10 MB c/u). Las fotos se reducen y se les quita la ubicación GPS. No incluyas nombres, teléfonos, cédulas ni direcciones del cliente.
+            </p>
+            {errorArchivos && <p style={{ margin: "6px 0 0", fontSize: 13, color: "#dc2626" }}>{errorArchivos}</p>}
+          </Campo>
+        )}
+
         {error && <p style={{ color: "#dc2626", fontSize: 14 }}>{error}</p>}
 
         <button type="submit" disabled={cargando} className="boton-primario" style={{ marginTop: 24 }}>
-          {cargando ? "Publicando…" : "Publicar oferta"}
+          {cargando ? (progreso ?? "Publicando…") : "Publicar oferta"}
         </button>
       </form>
     </main>
