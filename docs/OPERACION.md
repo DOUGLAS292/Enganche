@@ -18,4 +18,4 @@
 - La oferta sigue en el feed hasta elegir; hablar cuenta como actividad (no expira en plena conversación). Al elegir, los demás con chat abierto reciben un aviso y su chat se cierra.
 - Los números de celular, correos y enlaces de WhatsApp/Telegram/Instagram/Facebook se ocultan SIEMPRE en el chat (antes y después de elegir, y también en mensajes viejos al leerlos): `lib/chat/ocultarContacto.ts`. El enlace de Google Maps de ubicación sí se permite.
 - Tabla `chats_previos` (migración 0041). Los mensajes usan `mensajes.ganador_id` = el postulante del hilo, así que al elegirlo la conversación continúa igual.
-- Pendiente: aviso por WhatsApp al postulante cuando Meta apruebe las plantillas (hoy solo push).
+- La 0041 ya está aplicada en producción (5-dic-2026, con apply_migration). Pendiente: aviso por WhatsApp al postulante cuando Meta apruebe las plantillas (hoy solo push).

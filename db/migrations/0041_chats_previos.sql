@@ -12,3 +12,7 @@ create table chats_previos (
 );
 
 create index chats_previos_postulante_idx on chats_previos (postulante_id);
+
+-- Igual que el resto de las tablas: RLS activa y sin políticas; la app entra
+-- por conexión directa de Postgres, la API pública no debe ver esta tabla.
+alter table chats_previos enable row level security;
