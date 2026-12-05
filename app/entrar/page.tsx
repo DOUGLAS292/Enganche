@@ -7,6 +7,8 @@ type Paso = "celular" | "codigo";
 type Canal = "whatsapp" | "sms";
 
 const ETIQUETA: Record<Canal, string> = { whatsapp: "WhatsApp", sms: "SMS" };
+// Segundos antes de ofrecer "Reenviar código" (un SMS puede tardar en llegar).
+const ESPERA_REENVIO_SEG = 30;
 
 export default function Entrar() {
   const router = useRouter();
@@ -17,6 +19,18 @@ export default function Entrar() {
   const [error, setError] = useState<string | null>(null);
   const [codigoDesarrollo, setCodigoDesarrollo] = useState<string | null>(null);
   const [canales, setCanales] = useState<Canal[]>([]);
+  // Canal usado en el último envío, para reenviar por el mismo.
+  const [canalUsado, setCanalUsado] = useState<Canal | null>(null);
+  // Cuántos envíos lleva este celular en esta pantalla (cada reenvío es un SMS nuevo).
+  const [envios, setEnvios] = useState(0);
+  const [segundosReenvio, setSegundosReenvio] = useState(0);
+  const [aviso, setAviso] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (segundosReenvio <= 0) return;
+    const t = setTimeout(() => setSegundosReenvio((s) => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [segundosReenvio]);
 
   // Si esta consulta falla o tarda (señal móvil débil), el botón igual queda
   // activo: con un solo canal configurado el servidor lo escoge por su cuenta.
@@ -27,22 +41,32 @@ export default function Entrar() {
       .catch(() => setCanales([]));
   }, []);
 
-  async function pedirCodigo(canal: Canal | null) {
+  async function pedirCodigo(canal: Canal | null, esReenvio = false) {
     setError(null);
+    setAviso(null);
     setCargando(true);
     try {
       const res = await fetch("/api/auth/otp/solicitar", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ celular, canal }),
+        body: JSON.stringify({ celular, canal, intento: esReenvio ? envios : 0 }),
       });
       const data = await res.json();
       if (!data.ok) {
         setError(data.error ?? "No se pudo enviar el código.");
+        // Si fue un reenvío fallido, se deja volver a intentar en poco tiempo.
+        if (esReenvio) setSegundosReenvio(15);
         return;
       }
       setCelular(data.celular);
       setCodigoDesarrollo(data.codigoDesarrollo ?? null);
+      setCanalUsado(data.canal ?? canal);
+      setEnvios(esReenvio ? envios + 1 : 1);
+      setSegundosReenvio(ESPERA_REENVIO_SEG);
+      if (esReenvio) {
+        setCodigo("");
+        setAviso("Te enviamos un código nuevo. Usa el último que te llegue.");
+      }
       setPaso("codigo");
     } catch {
       setError("Error de conexión. Intenta de nuevo.");
@@ -126,7 +150,10 @@ export default function Entrar() {
 
       {paso === "codigo" && (
         <form onSubmit={verificarCodigo}>
-          <p style={{ color: "var(--color-mist)" }}>Escribe el código de 6 dígitos que te llegó al {celular}.</p>
+          <p style={{ color: "var(--color-mist)" }}>
+            Escribe el código de 6 dígitos que te enviamos {canalUsado ? `por ${ETIQUETA[canalUsado]} ` : ""}al {celular}.
+            {canalUsado === "sms" && " Puede tardar hasta un minuto; búscalo en tus mensajes de texto, no en WhatsApp."}
+          </p>
           {codigoDesarrollo && (
             <p style={{ color: "var(--color-acento-claro)", fontSize: 13 }}>
               Modo desarrollo (ningún canal configurado) — tu código es <strong>{codigoDesarrollo}</strong>
@@ -139,6 +166,7 @@ export default function Entrar() {
             id="codigo"
             type="text"
             inputMode="numeric"
+            autoComplete="one-time-code"
             maxLength={6}
             value={codigo}
             onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ""))}
@@ -146,11 +174,26 @@ export default function Entrar() {
             className="input-vidrio"
             style={{ fontFamily: "var(--font-mono)", letterSpacing: "0.1em" }}
           />
+          {aviso && <p style={{ color: "var(--color-acento-claro)", marginTop: 10, fontSize: 14 }}>{aviso}</p>}
           {error && <p style={errorStyle}>{error}</p>}
           <button type="submit" disabled={cargando} className="boton-primario" style={{ marginTop: 20 }}>
             {cargando ? "Verificando…" : "Verificar"}
           </button>
-          <button type="button" onClick={() => setPaso("celular")} className="boton-linea" style={{ width: "100%", marginTop: 8 }}>
+          <button
+            type="button"
+            disabled={cargando || segundosReenvio > 0}
+            onClick={() => pedirCodigo(canalUsado, true)}
+            className="boton-linea"
+            style={{ width: "100%", marginTop: 8 }}
+          >
+            {segundosReenvio > 0 ? `¿No te llegó? Reenviar en ${segundosReenvio} s` : "¿No te llegó? Reenviar código"}
+          </button>
+          <button type="button" onClick={() => {
+              setPaso("celular");
+              setCodigo("");
+              setError(null);
+              setAviso(null);
+            }} className="boton-linea" style={{ width: "100%", marginTop: 8 }}>
             Cambiar número
           </button>
         </form>

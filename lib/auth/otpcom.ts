@@ -80,9 +80,11 @@ export async function limpiarOtpComPendiente(): Promise<void> {
 
 export type EnvioOtpCom = { ok: true } | { ok: false; limite: boolean };
 
-export async function enviarSmsOtpCom(celular: string, clientIp?: string): Promise<EnvioOtpCom> {
-  // Un doble toque en el mismo minuto repite la respuesta en lugar de cobrar dos códigos.
-  const idempotencia = `enganche-login:${celular}:${Math.floor(Date.now() / 60_000)}`;
+export async function enviarSmsOtpCom(celular: string, clientIp?: string, intento = 0): Promise<EnvioOtpCom> {
+  // Un doble toque en el mismo minuto repite la respuesta en lugar de cobrar dos
+  // códigos. Un reenvío ("¿No te llegó?") trae otro número de intento, así que
+  // sí sale un SMS nuevo aunque caiga en el mismo minuto.
+  const idempotencia = `enganche-login:${celular}:${Math.floor(Date.now() / 60_000)}:${intento}`;
   const cuerpo: Record<string, string> = { recipient: celular, locale: "es" };
   if (clientIp) cuerpo.client_ip = clientIp;
 
