@@ -1,54 +1,52 @@
 import { notFound, redirect } from "next/navigation";
 import { obtenerUsuarioIdDeSesion } from "@/lib/auth/session";
 import { query } from "@/lib/db";
+import { obtenerAccesoChat } from "@/lib/chat/acceso";
 import ChatClient from "./ChatClient";
 
-type Fila = {
-  autor_id: string;
-  ganador_id: string | null;
-  sistema_o_proyecto: string;
-  autor_nombre: string;
-  ganador_nombre: string | null;
-};
-
-export default async function ChatPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ChatPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ con?: string }>;
+}) {
   const usuarioId = await obtenerUsuarioIdDeSesion();
   if (!usuarioId) {
     redirect("/entrar");
   }
 
   const { id } = await params;
-  const result = await query<Fila>(
-    `select
-       p.autor_id, p.ganador_id, p.sistema_o_proyecto,
-       autor.nombre_razon_social as autor_nombre,
-       ganador.nombre_razon_social as ganador_nombre
-     from publicaciones p
-     join usuarios autor on autor.id = p.autor_id
-     left join usuarios ganador on ganador.id = p.ganador_id
-     where p.id = $1`,
+  const { con } = await searchParams;
+
+  const publicacion = await query<{ sistema_o_proyecto: string }>(
+    "select sistema_o_proyecto from publicaciones where id = $1",
     [id]
   );
-
-  const fila = result.rows[0];
-  if (!fila || !fila.ganador_id) {
+  if (!publicacion.rows[0]) {
     notFound();
   }
-  if (usuarioId !== fila.autor_id && usuarioId !== fila.ganador_id) {
+
+  const acceso = await obtenerAccesoChat(id, usuarioId, con);
+  if (!acceso) {
     redirect(`/publicaciones/${id}`);
   }
 
-  const esAutor = usuarioId === fila.autor_id;
-  const nombreContraparte = esAutor ? (fila.ganador_nombre as string) : fila.autor_nombre;
-  const idContraparte = esAutor ? (fila.ganador_id as string) : fila.autor_id;
+  const contraparte = await query<{ nombre_razon_social: string }>(
+    "select nombre_razon_social from usuarios where id = $1",
+    [acceso.contraparteId]
+  );
 
   return (
     <ChatClient
       publicacionId={id}
-      titulo={fila.sistema_o_proyecto}
+      titulo={publicacion.rows[0].sistema_o_proyecto}
       miId={usuarioId}
-      nombreContraparte={nombreContraparte}
-      idContraparte={idContraparte}
+      nombreContraparte={contraparte.rows[0]?.nombre_razon_social ?? "Usuario"}
+      idContraparte={acceso.contraparteId}
+      previo={acceso.previo}
+      esAutor={acceso.esAutor}
+      con={acceso.esAutor && acceso.previo ? acceso.hiloId : null}
     />
   );
 }

@@ -39,7 +39,12 @@ export default async function MisPublicacionesPage() {
        count(distinct m.id) filter (
          where p.ganador_id is not null and m.ganador_id = p.ganador_id
            and m.emisor_id != $1 and m.creado_en > coalesce(ml.leido_hasta, '-infinity')
-       ) as mensajes_nuevos
+       ) + coalesce((
+         select count(*) from chats_previos cp
+         join mensajes m2 on m2.publicacion_id = cp.publicacion_id and m2.ganador_id = cp.postulante_id
+         where cp.publicacion_id = p.id and p.estado = 'abierta' and m2.emisor_id != $1
+           and m2.creado_en > coalesce(cp.autor_leido_hasta, '-infinity')
+       ), 0) as mensajes_nuevos
      from publicaciones p
      left join postulaciones po on po.publicacion_id = p.id
      left join mensajes m on m.publicacion_id = p.id

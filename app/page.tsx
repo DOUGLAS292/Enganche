@@ -48,7 +48,14 @@ export default async function Home() {
          join publicaciones p on p.id = m.publicacion_id
          left join mensajes_leidos ml on ml.usuario_id = $1 and ml.publicacion_id = p.id
          where p.autor_id = $1 and p.ganador_id is not null and m.ganador_id = p.ganador_id
-           and m.emisor_id != $1 and m.creado_en > coalesce(ml.leido_hasta, '-infinity')`,
+           and m.emisor_id != $1 and m.creado_en > coalesce(ml.leido_hasta, '-infinity')
+         union all
+         select count(*) as total
+         from chats_previos cp
+         join publicaciones p on p.id = cp.publicacion_id
+         join mensajes m on m.publicacion_id = cp.publicacion_id and m.ganador_id = cp.postulante_id
+         where p.autor_id = $1 and p.estado = 'abierta' and m.emisor_id != $1
+           and m.creado_en > coalesce(cp.autor_leido_hasta, '-infinity')`,
         [usuarioId]
       ),
       query<{ total: string }>(
@@ -57,7 +64,15 @@ export default async function Home() {
          join publicaciones p on p.id = m.publicacion_id
          left join mensajes_leidos ml on ml.usuario_id = $1 and ml.publicacion_id = p.id
          where p.ganador_id = $1 and m.ganador_id = p.ganador_id
-           and m.emisor_id != $1 and m.creado_en > coalesce(ml.leido_hasta, '-infinity')`,
+           and m.emisor_id != $1 and m.creado_en > coalesce(ml.leido_hasta, '-infinity')
+         union all
+         select count(*) as total
+         from chats_previos cp
+         join publicaciones p on p.id = cp.publicacion_id
+         join postulaciones po on po.publicacion_id = cp.publicacion_id and po.postulante_id = cp.postulante_id
+         join mensajes m on m.publicacion_id = cp.publicacion_id and m.ganador_id = cp.postulante_id
+         where cp.postulante_id = $1 and p.estado = 'abierta' and po.estado = 'pendiente' and m.emisor_id != $1
+           and m.creado_en > coalesce(cp.postulante_leido_hasta, '-infinity')`,
         [usuarioId]
       ),
       query<{ total: string }>(
@@ -92,8 +107,8 @@ export default async function Home() {
       ),
     ]);
     postulantesPorRevisar = Number(pendientes.rows[0]?.total ?? 0);
-    mensajesNuevosAutor = Number(mensajesAutor.rows[0]?.total ?? 0);
-    mensajesNuevosGanador = Number(mensajesGanador.rows[0]?.total ?? 0);
+    mensajesNuevosAutor = mensajesAutor.rows.reduce((acc, f) => acc + Number(f.total), 0);
+    mensajesNuevosGanador = mensajesGanador.rows.reduce((acc, f) => acc + Number(f.total), 0);
     postulacionesSinVer = Number(sinVer.rows[0]?.total ?? 0);
     ofertasNuevasCerca = Number(ofertasCerca.rows[0]?.total ?? 0);
 

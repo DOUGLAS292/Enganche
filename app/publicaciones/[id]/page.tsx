@@ -63,6 +63,8 @@ type Postulante = {
   rating_promedio: number | null;
   trabajos_completados: number;
   verificado: boolean;
+  chat_abierto: boolean;
+  mensajes_nuevos: number;
 };
 
 export default async function PublicacionDetalle({
@@ -110,23 +112,41 @@ export default async function PublicacionDetalle({
   const avisoFalloAdjuntos = esAutor && (await searchParams).avisoAdjuntos === "fallo";
 
   let postulantes: Postulante[] = [];
-  let miPostulacion: { estado: string } | null = null;
+  let miPostulacion: { estado: string; chat_abierto: boolean; mensajes_nuevos: number } | null = null;
 
   if (esAutor) {
     const r = await query<Postulante>(
       `select
          po.postulante_id, po.estado, u.nombre_razon_social, u.ciudad,
-         u.rating_promedio, u.trabajos_completados, u.verificado
+         u.rating_promedio, u.trabajos_completados, u.verificado,
+         (cp.postulante_id is not null) as chat_abierto,
+         (
+           select count(*)::int from mensajes m
+           where m.publicacion_id = po.publicacion_id and m.ganador_id = po.postulante_id
+             and m.emisor_id != $2 and cp.postulante_id is not null
+             and m.creado_en > coalesce(cp.autor_leido_hasta, '-infinity')
+         ) as mensajes_nuevos
        from postulaciones po
        join usuarios u on u.id = po.postulante_id
+       left join chats_previos cp on cp.publicacion_id = po.publicacion_id and cp.postulante_id = po.postulante_id
        where po.publicacion_id = $1
        order by po.creado_en asc`,
-      [id]
+      [id, usuarioId]
     );
     postulantes = r.rows;
   } else if (!esGanador) {
-    const r = await query<{ estado: string }>(
-      "select estado from postulaciones where publicacion_id = $1 and postulante_id = $2",
+    const r = await query<{ estado: string; chat_abierto: boolean; mensajes_nuevos: number }>(
+      `select po.estado,
+         (cp.postulante_id is not null) as chat_abierto,
+         (
+           select count(*)::int from mensajes m
+           where m.publicacion_id = po.publicacion_id and m.ganador_id = po.postulante_id
+             and m.emisor_id != $2 and cp.postulante_id is not null
+             and m.creado_en > coalesce(cp.postulante_leido_hasta, '-infinity')
+         ) as mensajes_nuevos
+       from postulaciones po
+       left join chats_previos cp on cp.publicacion_id = po.publicacion_id and cp.postulante_id = po.postulante_id
+       where po.publicacion_id = $1 and po.postulante_id = $2`,
       [id, usuarioId]
     );
     miPostulacion = r.rows[0] ?? null;
@@ -288,6 +308,16 @@ export default async function PublicacionDetalle({
           {miPostulacion ? (
             <div style={{ marginTop: 20, padding: "12px 16px", borderRadius: 10, border: "1px dashed var(--color-borde)", color: "var(--color-mist)", fontSize: 13 }}>
               {miPostulacion.estado === "pendiente" && "Ya te postulaste — pendiente de que el autor elija."}
+              {miPostulacion.estado === "pendiente" && miPostulacion.chat_abierto && publicacion.estado === "abierta" && (
+                <Link
+                  href={`/publicaciones/${publicacion.id}/chat`}
+                  style={{ display: "block", marginTop: 8, color: "var(--color-acento-claro)", fontWeight: 700, textDecoration: "underline" }}
+                >
+                  {miPostulacion.mensajes_nuevos > 0
+                    ? `🔔 Quien publicó quiere hablar contigo — ${miPostulacion.mensajes_nuevos} mensaje${miPostulacion.mensajes_nuevos === 1 ? "" : "s"} nuevo${miPostulacion.mensajes_nuevos === 1 ? "" : "s"}`
+                    : "💬 Quien publicó quiere hablar contigo — ir al chat"}
+                </Link>
+              )}
               {miPostulacion.estado === "rechazada" && "No fuiste el elegido esta vez."}
             </div>
           ) : publicacion.estado === "abierta" ? (
