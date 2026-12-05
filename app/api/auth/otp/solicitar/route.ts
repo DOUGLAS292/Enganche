@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { query } from "@/lib/db";
 import { normalizarCelularCO } from "@/lib/validation/telefono";
 import { generarYGuardarOtp, ipExcedioLimite, registrarSolicitudIp } from "@/lib/auth/otp";
@@ -7,6 +7,7 @@ import { canalesConfigurados, enviarOtp, type CanalOtp } from "@/lib/auth/canale
 import { enviarSmsOtpCom, limpiarOtpComPendiente } from "@/lib/auth/otpcom";
 import { isIP } from "node:net";
 import { excedioLimite, registrarIntento } from "@/lib/rateLimit";
+import { vigilarEntregaSms } from "@/lib/auth/vigilanciaSms";
 
 function obtenerIp(request: Request): string {
   const forwardedFor = request.headers.get("x-forwarded-for");
@@ -82,6 +83,8 @@ export async function POST(request: Request) {
       );
     }
     await query("insert into otp_canal_elegido (canal) values ($1)", [canal]);
+    // Después de responder: revisa si los SMS se están quedando sin llegar.
+    after(vigilarEntregaSms);
     return NextResponse.json({ ok: true, celular, canal });
   }
 
