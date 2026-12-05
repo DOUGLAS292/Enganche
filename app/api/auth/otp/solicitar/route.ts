@@ -87,7 +87,9 @@ export async function POST(request: Request) {
     await query("insert into otp_canal_elegido (canal) values ($1)", [canal]);
     // Después de responder: revisa si los SMS se están quedando sin llegar.
     after(vigilarEntregaSms);
-    return NextResponse.json({ ok: true, celular, canal });
+    // otp.com puede entregar por SMS o por WhatsApp según sus Rutas: se le dice a la pantalla.
+    const entregadoPor = envio.entregadoPor === "whatsapp" ? "whatsapp" : "sms";
+    return NextResponse.json({ ok: true, celular, canal, entregadoPor });
   }
 
   // Un código propio (WhatsApp o desarrollo) reemplaza cualquier SMS pendiente de otp.com.
