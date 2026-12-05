@@ -70,7 +70,9 @@ export async function POST(request: Request) {
     // El código del SMS lo maneja otp.com; se borra cualquier código propio
     // pendiente para que no se confunda con el de WhatsApp.
     await query("delete from otps where celular = $1", [celular]);
-    const envio = await enviarSmsOtpCom(celular, isIP(ip) ? ip : undefined);
+    // "intento" distingue un reenvío pedido a propósito de un doble toque.
+    const intento = Number.isInteger(body?.intento) && body.intento >= 0 && body.intento < 20 ? body.intento : 0;
+    const envio = await enviarSmsOtpCom(celular, isIP(ip) ? ip : undefined, intento);
     if (!envio.ok) {
       return NextResponse.json(
         {
