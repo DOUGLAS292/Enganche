@@ -12,3 +12,10 @@
 
 ## Historial
 - 2026-12-04: desde las 2 PM (hora de Colombia) otp.com aceptaba los SMS pero no llegaban. 2026-12-05 02:45 UTC: se envió el reclamo a info@otp.com con copia a Serkut, pidiendo revisar la ruta y activar WhatsApp como respaldo. Pendiente: documentos de la empresa para verificar la marca, y la respuesta de otp.com.
+
+## Chat previo a elegir (PR de chat con postulantes)
+- El autor ve "Hablar" junto a cada postulante pendiente. Solo él abre el chat; el postulante responde. No hay límite de postulantes ni de chats por oferta (decisión de Douglas, 5-dic-2026: así se ve quién pesa más).
+- La oferta sigue en el feed hasta elegir; hablar cuenta como actividad (no expira en plena conversación). Al elegir, los demás con chat abierto reciben un aviso y su chat se cierra.
+- Los números de celular, correos y enlaces de WhatsApp/Telegram/Instagram/Facebook se ocultan SIEMPRE en el chat (antes y después de elegir, y también en mensajes viejos al leerlos): `lib/chat/ocultarContacto.ts`. El enlace de Google Maps de ubicación sí se permite.
+- Tabla `chats_previos` (migración 0041). Los mensajes usan `mensajes.ganador_id` = el postulante del hilo, así que al elegirlo la conversación continúa igual.
+- Pendiente: aviso por WhatsApp al postulante cuando Meta apruebe las plantillas (hoy solo push).

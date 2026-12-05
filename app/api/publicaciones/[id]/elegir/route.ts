@@ -51,6 +51,23 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     [id, postulanteId]
   );
 
+  // A quienes tenían un chat abierto con el autor antes de elegir, se les
+  // avisa que la oferta ya tiene elegido (su chat se cierra).
+  const conChat = await query<{ postulante_id: string }>(
+    "select postulante_id from chats_previos where publicacion_id = $1 and postulante_id != $2",
+    [id, postulanteId]
+  );
+  after(async () => {
+    for (const c of conChat.rows) {
+      await enviarPushAUsuario(c.postulante_id, {
+        titulo: "La oferta ya tiene elegido",
+        cuerpo: `"${fila.sistema_o_proyecto}" ya eligió a otra persona. Gracias por postularte.`,
+        url: `/publicaciones/${id}`,
+        tag: `cerrada-${id}`,
+      });
+    }
+  });
+
   after(() =>
     enviarPushAUsuario(postulanteId, {
       titulo: "¡Te eligieron! 🎉",

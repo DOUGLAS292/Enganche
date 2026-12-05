@@ -44,7 +44,13 @@ export default async function MisPostulacionesPage() {
        count(m.id) filter (
          where po.estado = 'elegida' and m.ganador_id = p.ganador_id
            and m.emisor_id != $1 and m.creado_en > coalesce(ml.leido_hasta, '-infinity')
-       ) as mensajes_nuevos,
+       ) + coalesce((
+         select count(*) from chats_previos cp
+         join mensajes m2 on m2.publicacion_id = cp.publicacion_id and m2.ganador_id = cp.postulante_id
+         where cp.publicacion_id = p.id and cp.postulante_id = $1 and po.estado = 'pendiente'
+           and p.estado = 'abierta' and m2.emisor_id != $1
+           and m2.creado_en > coalesce(cp.postulante_leido_hasta, '-infinity')
+       ), 0) as mensajes_nuevos,
        c.estado as comision_estado, c.valor_comision as comision_valor
      from postulaciones po
      join publicaciones p on p.id = po.publicacion_id

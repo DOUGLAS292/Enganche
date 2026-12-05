@@ -13,6 +13,8 @@ type Postulante = {
   rating_promedio: number | null;
   trabajos_completados: number;
   verificado: boolean;
+  chat_abierto: boolean;
+  mensajes_nuevos: number;
 };
 
 export default function AccionesAutor({
@@ -49,6 +51,28 @@ export default function AccionesAutor({
         return;
       }
       router.refresh();
+    } catch {
+      setError("Error de conexión.");
+    } finally {
+      setCargando(null);
+    }
+  }
+
+  async function hablar(postulanteId: string) {
+    setError(null);
+    setCargando(`hablar-${postulanteId}`);
+    try {
+      const res = await fetch(`/api/publicaciones/${publicacionId}/hablar`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ postulanteId }),
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        setError(data.error ?? "No se pudo abrir el chat.");
+        return;
+      }
+      router.push(`/publicaciones/${publicacionId}/chat?con=${postulanteId}`);
     } catch {
       setError("Error de conexión.");
     } finally {
@@ -181,9 +205,24 @@ export default function AccionesAutor({
               </p>
             </div>
             {p.estado === "pendiente" && estadoPublicacion === "abierta" && (
-              <button onClick={() => elegir(p.postulante_id)} disabled={cargando === p.postulante_id} className="boton-linea">
-                {cargando === p.postulante_id ? "…" : "Elegir"}
-              </button>
+              <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+                {p.chat_abierto ? (
+                  <Link
+                    href={`/publicaciones/${publicacionId}/chat?con=${p.postulante_id}`}
+                    className="boton-linea"
+                    style={p.mensajes_nuevos > 0 ? { borderColor: "var(--color-acento-claro)", color: "var(--color-acento-claro)", fontWeight: 700 } : undefined}
+                  >
+                    {p.mensajes_nuevos > 0 ? `🔔 Chat (${p.mensajes_nuevos})` : "Chat"}
+                  </Link>
+                ) : (
+                  <button onClick={() => hablar(p.postulante_id)} disabled={cargando === `hablar-${p.postulante_id}`} className="boton-linea">
+                    {cargando === `hablar-${p.postulante_id}` ? "…" : "Hablar"}
+                  </button>
+                )}
+                <button onClick={() => elegir(p.postulante_id)} disabled={cargando === p.postulante_id} className="boton-linea">
+                  {cargando === p.postulante_id ? "…" : "Elegir"}
+                </button>
+              </div>
             )}
             {p.estado === "elegida" && <span style={{ fontSize: 12, color: "#15803d" }}>Elegido</span>}
             {p.estado === "rechazada" && <span style={{ fontSize: 12, color: "var(--color-mist)" }}>No elegido</span>}
