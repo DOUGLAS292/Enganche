@@ -52,7 +52,9 @@ async function responderPorSms(celular: string, ip: string, intento: number): Pr
   await query("insert into otp_canal_elegido (canal) values ($1)", ["sms"]);
   // Después de responder: revisa si los SMS se están quedando sin llegar.
   after(vigilarEntregaSms);
-  return NextResponse.json({ ok: true, celular, canal: "sms" });
+  // otp.com puede entregar por SMS o por WhatsApp según sus Rutas: se le dice a la pantalla.
+  const entregadoPor = envio.entregadoPor === "whatsapp" ? "whatsapp" : "sms";
+  return NextResponse.json({ ok: true, celular, canal: "sms", entregadoPor });
 }
 
 export async function POST(request: Request) {
