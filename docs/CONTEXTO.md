@@ -32,7 +32,7 @@ por chat y, al terminar, se califican.
 |---|---|---|
 | Comisión | 3 % del valor, la paga **solo quien ejecuta** (el ganador) al completarse el trabajo | `app/api/publicaciones/[id]/completar/route.ts` |
 | Periodo de gracia | 30 días sin comisión **por usuario**, desde su primer trabajo completado | migración `0023` |
-| Urgente | Impulso pagado de la oferta: **$12.000 hasta el 22-dic-2026, luego $20.000 automáticamente** | `lib/pagos/precioUrgente.ts` |
+| Urgente | Impulso pagado de la oferta: **$12.000 hasta el 22-ene-2027 (Douglas lo extendió un mes el 5-dic), luego $20.000 automáticamente** | `lib/pagos/precioUrgente.ts` |
 | Mínimos por m² | Instalación 15.000; producción en planta del ofertante 12.000; en taller del postulante 15.000. m² obligatorio | `lib/constants/precios.ts` |
 
 Los pagos van por **links de pago de Wompi** (un link de un solo uso por
@@ -120,8 +120,11 @@ apaga el SMS a propósito (dejaría entrar a cualquiera con 123456).
    Errores 401/402/403 = clave o saldo; 5xx = otp.com caído (llega push al admin).
 4. Medir en Supabase: en `rate_limits`, bucket `otp_sms_celular` (pedidos)
    frente a `otp_verificar` (gente que escribió un código). **Muchos pedidos y
-   cero verificaciones = otp.com acepta pero el SMS no llega**, y ese caso
-   **no** dispara ninguna alerta.
+   cero verificaciones = otp.com acepta pero el SMS no llega.** Desde el
+   5-dic (PR #18) eso dispara una alerta push al admin: ≥3 celulares en 2 h y
+   ningún código escrito (`lib/auth/vigilanciaSms.ts`, máximo una cada 2 h).
+5. En `/entrar` el usuario puede reenviar el código a los 30 s (PR #19); cada
+   reenvío es un SMS nuevo (la llave de idempotencia incluye el intento).
 
 **Subir fotos o adjuntos falla**: revisar `SUPABASE_URL` (debe ser la URL
 `https://<proyecto>.supabase.co`, no la cadena `postgres://`) y
@@ -157,7 +160,7 @@ eventos sin firma válida.
 1. Respuesta de otp.com y documentos de la empresa para verificar la marca.
 2. Revisión de Meta del número de la API y las **8 plantillas** de
    WhatsApp (1 de autenticación + 7 de avisos).
-3. Decidir si el Urgente sigue en $12.000 después del 22-dic (hoy sube solo a
+3. Decidir el precio del Urgente antes del 22-ene-2027 (ese día sube solo a
    $20.000).
 4. Coexistencia (app WhatsApp Business + API en el mismo número): choca con la
    regla 2; no hacer nada sin su confirmación explícita.
@@ -168,12 +171,12 @@ eventos sin firma válida.
 
 | # | Vacío | Riesgo | Recomendación |
 |---|---|---|---|
-| 1 | Un solo canal de ingreso (SMS) y **sin alerta cuando los SMS se aceptan pero no llegan** | Alto: nadie puede registrarse y nadie se entera (pasó el 4-dic) | Alerta push al admin si hay ≥5 pedidos y 0 verificaciones en 2 h; activar WhatsApp de respaldo (PR #12 o canal WhatsApp de otp.com) |
+| 1 | Un solo canal de ingreso (SMS) | Alto: si el SMS falla nadie entra (pasó el 4-dic) | Alerta y reenvío ya hechos (PR #18, #19). Falta un segundo canal: WhatsApp de otp.com o segundo proveedor |
 | 2 | Avisos por WhatsApp sin plantillas: la solicitud de Urgente al admin, "comisión pendiente" al ganador y "por expirar" al autor **no le llegan a nadie** | Medio: dinero y ofertas que se pierden en silencio | Mientras Meta aprueba, enviar esos avisos también por push |
 | 3 | Sin tests automáticos ni CI | Medio: un cambio puede romper el ingreso o los cobros sin aviso | GitHub Action con `tsc --noEmit` y pruebas de las rutas de ingreso y del webhook de Wompi |
 | 4 | Migraciones: el historial de Supabase no coincide con `db/migrations` (0001–0012, 0036–0038 se aplicaron a mano) y no hay tabla `_migrations` | Medio: `npm run migrate` en producción reaplicaría todo | Ver regla en `CLAUDE.md`; a futuro, registrar las aplicadas |
 | 5 | `README.md` desactualizado (dice "Fase 1 WhatsApp", no menciona otp.com, Wompi, push, adjuntos) | Bajo: confunde a quien llega nuevo | Este archivo es la fuente actual; resumir el README |
 | 6 | `npm run lint` roto (`next lint` no existe en Next 16) | Bajo | Quitar el script o pasar a ESLint directo |
-| 7 | El Urgente cambia de precio solo el 22-dic | Bajo si se sabe | Decisión de Douglas antes de esa fecha |
+| 7 | El Urgente cambia de precio solo el 22-ene-2027 | Bajo si se sabe | Decisión de Douglas antes de esa fecha |
 | 8 | PostGIS en el esquema `public` (aviso de Supabase) | Bajo | Dejarlo; moverlo es riesgoso con datos en vivo |
 | 9 | Alertas al admin solo por push, y solo a dispositivos con avisos activos | Medio | Confirmar que el celular de Douglas tiene avisos activos; sumar correo |
