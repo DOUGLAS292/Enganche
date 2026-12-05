@@ -130,6 +130,9 @@ export async function enviarSmsOtpCom(celular: string, clientIp?: string): Promi
     return { ok: false, limite: false };
   }
 
+  // Sin el celular: solo lo necesario para buscar este envío en el panel de otp.com
+  // si alguien dice que el código no le llegó (canal = sms, whatsapp, etc.).
+  console.log(`[Enganche] otp.com aceptó el envío: otp_id=${datos.otp_id} canal=${datos.channel ?? "desconocido"}`);
   await guardarOtpId(celular, datos.otp_id);
   return { ok: true };
 }
