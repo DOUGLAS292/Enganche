@@ -16,7 +16,7 @@ function obtenerIp(request: Request): string {
 }
 
 // Envía el código por SMS con otp.com y arma la respuesta.
-async function responderPorSms(celular: string, ip: string): Promise<NextResponse> {
+async function responderPorSms(celular: string, ip: string, intento: number): Promise<NextResponse> {
   // Cada SMS cuesta dinero: límite por número (frena el abuso contra una persona
   // y el gasto) y tope global por hora (frena el bombardeo con muchas IP).
   if (await excedioLimite("otp_sms_celular", celular, 5, 10 * 60 * 1000)) {
@@ -37,7 +37,7 @@ async function responderPorSms(celular: string, ip: string): Promise<NextRespons
   // El código del SMS lo maneja otp.com; se borra cualquier código propio
   // pendiente para que no se confunda con el de WhatsApp.
   await query("delete from otps where celular = $1", [celular]);
-  const envio = await enviarSmsOtpCom(celular, isIP(ip) ? ip : undefined);
+  const envio = await enviarSmsOtpCom(celular, isIP(ip) ? ip : undefined, intento);
   if (!envio.ok) {
     return NextResponse.json(
       {
@@ -86,6 +86,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: "Escoge cómo quieres recibir el código." }, { status: 400 });
   }
 
+  // "intento" distingue un reenvío pedido a propósito de un doble toque.
+  const intento = Number.isInteger(body?.intento) && body.intento >= 0 && body.intento < 20 ? body.intento : 0;
+
   const ip = obtenerIp(request);
   if (await ipExcedioLimite(ip)) {
     return NextResponse.json(
@@ -96,7 +99,7 @@ export async function POST(request: Request) {
   await registrarSolicitudIp(ip);
 
   if (canal === "sms") {
-    return responderPorSms(celular, ip);
+    return responderPorSms(celular, ip, intento);
   }
 
   // Un código propio (WhatsApp o desarrollo) reemplaza cualquier SMS pendiente de otp.com.
@@ -125,7 +128,7 @@ export async function POST(request: Request) {
           : "Meta rechazó el envío y no hay SMS de respaldo. Revisa el token y la plantilla en Vercel → Logs."
       );
       await query("delete from otps where celular = $1", [celular]);
-      if (smsConfigurado()) return responderPorSms(celular, ip);
+      if (smsConfigurado()) return responderPorSms(celular, ip, intento);
       return NextResponse.json(
         { ok: false, error: "No pudimos enviar el código por WhatsApp. Inténtalo de nuevo en un minuto." },
         { status: 502 }
