@@ -18,6 +18,8 @@ export default function Entrar() {
   const [codigoDesarrollo, setCodigoDesarrollo] = useState<string | null>(null);
   const [canales, setCanales] = useState<Canal[]>([]);
 
+  // Si esta consulta falla o tarda (señal móvil débil), el botón igual queda
+  // activo: con un solo canal configurado el servidor lo escoge por su cuenta.
   useEffect(() => {
     fetch("/api/auth/otp/canales")
       .then((r) => r.json())
@@ -115,7 +117,7 @@ export default function Entrar() {
               ))}
             </div>
           ) : (
-            <button type="submit" disabled={cargando || canales.length === 0} className="boton-primario" style={{ marginTop: 20 }}>
+            <button type="submit" disabled={cargando} className="boton-primario" style={{ marginTop: 20 }}>
               {cargando ? "Enviando…" : canales.length === 1 ? `Enviar código por ${ETIQUETA[canales[0]]}` : "Enviar código"}
             </button>
           )}

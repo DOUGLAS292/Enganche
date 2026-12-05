@@ -12,11 +12,16 @@ const TIMEOUT_MS = 10_000;
 // El envío tiene hasta dos intentos; con 4,5 s cada uno cabe en el límite de 10 s de la función.
 const TIMEOUT_ENVIO_MS = 4_500;
 
+// Una clave nunca lleva espacios: se quitan saltos de línea que se cuelan al pegarla en Vercel.
+function claveOtpCom(): string | undefined {
+  return process.env.OTP_COM_API_KEY?.replace(/\s+/g, "") || undefined;
+}
+
 // Una clave de prueba (otp_test_...) no envía mensajes y acepta siempre 123456:
 // en producción dejaría entrar a cualquiera a cualquier cuenta. Por eso, ahí el
 // canal SMS se considera apagado aunque la variable exista.
 export function otpComConfigurado(): boolean {
-  const clave = process.env.OTP_COM_API_KEY;
+  const clave = claveOtpCom();
   if (!clave) return false;
   if (process.env.NODE_ENV === "production" && clave.startsWith("otp_test_")) {
     console.error("[Enganche] OTP_COM_API_KEY es una clave de PRUEBA en producción: el canal SMS queda apagado.");
@@ -33,7 +38,7 @@ function secretKey(): Uint8Array {
 
 function encabezados(extra: Record<string, string> = {}): Record<string, string> {
   return {
-    Authorization: `Bearer ${process.env.OTP_COM_API_KEY}`,
+    Authorization: `Bearer ${claveOtpCom()}`,
     "Content-Type": "application/json",
     ...extra,
   };
@@ -130,6 +135,9 @@ export async function enviarSmsOtpCom(celular: string, clientIp?: string): Promi
     return { ok: false, limite: false };
   }
 
+  // Sin el celular: solo lo necesario para buscar este envío en el panel de otp.com
+  // si alguien dice que el código no le llegó (canal = sms, whatsapp, etc.).
+  console.log(`[Enganche] otp.com aceptó el envío: otp_id=${datos.otp_id} canal=${datos.channel ?? "desconocido"}`);
   await guardarOtpId(celular, datos.otp_id);
   return { ok: true };
 }
