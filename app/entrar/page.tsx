@@ -43,7 +43,7 @@ export default function Entrar() {
       .catch(() => setCanales([]));
   }, []);
 
-  async function pedirCodigo(canal: Canal | null, esReenvio = false) {
+  async function pedirCodigo(canal: Canal | null, esReenvio = false, via?: "whatsapp") {
     setError(null);
     setAviso(null);
     setCargando(true);
@@ -51,7 +51,7 @@ export default function Entrar() {
       const res = await fetch("/api/auth/otp/solicitar", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ celular, canal, intento: esReenvio ? envios : 0 }),
+        body: JSON.stringify({ celular, canal, intento: esReenvio ? envios : 0, ...(via ? { via } : {}) }),
       });
       const data = await res.json();
       if (!data.ok) {
@@ -194,6 +194,17 @@ export default function Entrar() {
           >
             {segundosReenvio > 0 ? `¿No te llegó? Reenviar en ${segundosReenvio} s` : "¿No te llegó? Reenviar código"}
           </button>
+          {canalUsado === "sms" && entregadoPor !== "whatsapp" && (
+            <button
+              type="button"
+              disabled={cargando || segundosReenvio > 0}
+              onClick={() => pedirCodigo(canalUsado, true, "whatsapp")}
+              className="boton-linea"
+              style={{ width: "100%", marginTop: 8 }}
+            >
+              {segundosReenvio > 0 ? "Si el SMS no llega, podrás pedirlo por WhatsApp" : "Recibir el código por WhatsApp"}
+            </button>
+          )}
           <button type="button" onClick={() => {
               setPaso("celular");
               setCodigo("");
