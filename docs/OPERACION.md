@@ -1,0 +1,14 @@
+# Operación de Enganche
+
+## Cuentas oficiales
+- Correo oficial de Enganche: **enganche.app.contacto@gmail.com**. Todo trámite con proveedores (otp.com, Meta, Wompi) sale de esta cuenta. Enganche no debe aparecer ligado públicamente a otra empresa.
+
+## Códigos de ingreso por SMS (otp.com)
+- Proveedor: otp.com, app "Enganche Colombia". Contacto: Serkut (jefe de producto), en el hilo "Quote request: SMS API for OTP codes to Colombia" del correo oficial.
+- Solo producción tiene `OTP_COM_API_KEY`. Las vistas previas de Vercel no tienen canal y su pantalla de ingreso no funciona: probar siempre en https://enganchecolombia.com/entrar.
+- Cada envío aceptado deja en el log de Vercel `otp.com aceptó el envío: otp_id=… canal=…`. Con ese otp_id se busca el envío en el panel de otp.com.
+- Para medir si los códigos llegan: en la base, tabla `rate_limits`, bucket `otp_sms_celular` (pedidos) frente a `otp_verificar` (gente que escribió el código). Muchos pedidos y pocas verificaciones = el SMS no está llegando.
+- El remitente del SMS nunca puede decir "Enganche" (restricción legal según otp.com). Verificar la marca solo agrega el nombre dentro del texto.
+
+## Historial
+- 2026-12-04: desde las 2 PM (hora de Colombia) otp.com aceptaba los SMS pero no llegaban. 2026-12-05 02:45 UTC: se envió el reclamo a info@otp.com con copia a Serkut, pidiendo revisar la ruta y activar WhatsApp como respaldo. Pendiente: documentos de la empresa para verificar la marca, y la respuesta de otp.com.
