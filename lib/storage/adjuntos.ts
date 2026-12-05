@@ -33,7 +33,8 @@ function credenciales(): { url: string; llave: string } | null {
   // .trim() por si el valor quedó con un espacio o salto de línea al pegarlo
   // en Vercel (rompe el header HTTP con un error poco claro).
   const url = process.env.SUPABASE_URL?.trim();
-  const llave = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  // Una llave nunca lleva espacios: se quitan saltos de línea que se cuelan al pegarla en Vercel.
+  const llave = process.env.SUPABASE_SERVICE_ROLE_KEY?.replace(/\s+/g, "");
   if (!url || !llave) return null;
   return { url: url.replace(/\/+$/, ""), llave };
 }
