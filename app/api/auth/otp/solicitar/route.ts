@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { query } from "@/lib/db";
 import { normalizarCelularCO } from "@/lib/validation/telefono";
 import { generarYGuardarOtp, ipExcedioLimite, registrarSolicitudIp } from "@/lib/auth/otp";
@@ -8,6 +8,7 @@ import { enviarSmsOtpCom, limpiarOtpComPendiente } from "@/lib/auth/otpcom";
 import { alertarAdmins } from "@/lib/push/alertaAdmin";
 import { isIP } from "node:net";
 import { excedioLimite, registrarIntento } from "@/lib/rateLimit";
+import { vigilarEntregaSms } from "@/lib/auth/vigilanciaSms";
 
 function obtenerIp(request: Request): string {
   const forwardedFor = request.headers.get("x-forwarded-for");
@@ -49,6 +50,8 @@ async function responderPorSms(celular: string, ip: string): Promise<NextRespons
     );
   }
   await query("insert into otp_canal_elegido (canal) values ($1)", ["sms"]);
+  // Después de responder: revisa si los SMS se están quedando sin llegar.
+  after(vigilarEntregaSms);
   return NextResponse.json({ ok: true, celular, canal: "sms" });
 }
 
