@@ -1,0 +1,179 @@
+# Enganche — contexto durable
+
+> Memoria escrita del proyecto. Claude no recuerda conversaciones anteriores:
+> todo lo que una sesión nueva necesita saber debe estar aquí, en
+> `docs/OPERACION.md` o en la memoria privada del proyecto. **Este repo es
+> público**: aquí no van secretos, datos personales, números de celular, la
+> empresa operadora, cifras del negocio ni identificadores internos de cuentas.
+>
+> Última revisión completa: 5-dic-2026 (auditoría del repo).
+
+## 1. Qué es Enganche
+
+Marketplace colombiano para el gremio del aluminio y el vidrio. Quien tiene un
+trabajo de **producción** o **instalación** lo publica; talleres, empresas e
+independientes se postulan; el autor elige a uno ("se enganchan"), coordinan
+por chat y, al terminar, se califican.
+
+- Dueño y cofundador: **Douglas** (ingeniero mecánico en sistemas vidriados,
+  CEO). Claude ha sido co-creador del código desde sept-2026.
+- La empresa operadora (la misma dueña de la cuenta de Wompi) y cuándo
+  nombrarla están en la memoria privada del proyecto. En marketing y redes
+  Enganche se presenta solo, sin ligarse a otra empresa.
+- Lanzamiento público: 22-nov-2026. Web: **https://enganchecolombia.com**
+  (también `enganche.vercel.app`). Es una PWA; aún no está en Google Play
+  (`public/.well-known/assetlinks.json` ya está listo para la app Android).
+- Especificación original del producto: [`SPEC.md`](SPEC.md). Historia por
+  fases: [`../README.md`](../README.md).
+
+### Cómo gana dinero
+
+| Concepto | Regla | Dónde está |
+|---|---|---|
+| Comisión | 3 % del valor, la paga **solo quien ejecuta** (el ganador) al completarse el trabajo | `app/api/publicaciones/[id]/completar/route.ts` |
+| Periodo de gracia | 30 días sin comisión **por usuario**, desde su primer trabajo completado | migración `0023` |
+| Urgente | Impulso pagado de la oferta: **$12.000 hasta el 22-dic-2026, luego $20.000 automáticamente** | `lib/pagos/precioUrgente.ts` |
+| Mínimos por m² | Instalación 15.000; producción en planta del ofertante 12.000; en taller del postulante 15.000. m² obligatorio | `lib/constants/precios.ts` |
+
+Los pagos van por **links de pago de Wompi** (un link de un solo uso por
+comisión o Urgente) y el webhook `/api/webhooks/wompi` los confirma solo. Sin
+Wompi queda el flujo manual: el usuario marca "pagada" y el admin confirma en
+`/admin`.
+
+## 2. Arquitectura
+
+- **Next.js 16** (App Router, React 19, TypeScript). Ojo: Next 16 cambió
+  APIs; leer `node_modules/next/dist/docs/` antes de escribir código.
+- **PostgreSQL + PostGIS en Supabase** (consultas por cercanía con
+  `ST_DWithin`). Acceso con `pg` directo (`lib/db.ts`), sin ORM. RLS activado
+  en todas las tablas y sin políticas: solo el servidor (con `DATABASE_URL`)
+  lee y escribe; el navegador nunca habla con la base.
+- **Supabase Storage**: bucket público `avatares` (fotos de perfil) y privado
+  `adjuntos-ofertas` (planos, fotos, PDF; enlaces firmados de 10 min).
+- **Vercel**: hosting, logs y un cron diario (`vercel.json`, 8:00 UTC = 3:00 AM
+  Colombia) que avisa y expira ofertas inactivas (15 días) y limpia tablas de
+  límites.
+- **Sesión**: sin contraseña. Código de 6 dígitos al celular → cookie httpOnly
+  firmada con JWT (30 días). `AUTH_SECRET` firma todo y además genera las
+  claves de avisos push (cambiarlo cierra todas las sesiones y apaga los push).
+- **Avisos push** (Web Push, `lib/push/`): postulaciones, elegido, mensajes,
+  avisos del admin y **alertas al admin** cuando otp.com falla.
+
+### Pantallas principales (`app/`)
+
+`/` inicio · `/entrar` código · `/registro` perfil nuevo · `/feed` ofertas
+cercanas · `/publicar` · `/publicaciones/[id]` detalle, postular, elegir,
+completar, calificar, garantía, Urgente, adjuntos · `/publicaciones/[id]/chat`
+· `/postulaciones` · `/mis-publicaciones` · `/perfil/[id]` · `/admin`
+(comisiones, Urgentes) · `/admin/ofertas` (moderación) · `/admin/estadisticas`
+· `/terminos` · `/privacidad`.
+
+### Tablas clave
+
+`usuarios` (es_admin marca a Douglas), `publicaciones`, `postulaciones`,
+`mensajes`, `calificaciones`, `comisiones`, `garantias`, `impulsos_urgentes`,
+`publicacion_adjuntos`, `push_suscripciones`, `avisos_usuario`, `otps`
+(código propio, solo WhatsApp/desarrollo), `rate_limits` (límites y métricas
+de ingreso), `otp_solicitudes_ip`, `otp_canal_elegido`.
+
+## 3. Servicios y cuentas (sin secretos)
+
+| Servicio | Qué hace | Identificadores |
+|---|---|---|
+| GitHub | Código | `DOUGLAS292/Enganche` (público), rama `main` |
+| Vercel | Hosting | proyecto `enganche`, dominio `enganchecolombia.com` |
+| Supabase | Base y archivos | proyecto "Enganche", región sa-east-1 |
+| otp.com | SMS del código de ingreso | app "Enganche Colombia"; el contacto está en el correo oficial |
+| Wompi | Cobros | cuenta de la empresa operadora, producción |
+| Meta píxel / CAPI | Medir registros desde anuncios | píxel "Enganche Web" (su ID es público en la página) |
+| Meta WhatsApp | Código y avisos por WhatsApp (aún no activo) | portafolio `enganche.app`, app "Enganche API". IDs y número de la API en la memoria privada (al número nunca se le instala la app) |
+| Correo oficial | Trámites con proveedores | `enganche.app.contacto@gmail.com` |
+
+### Variables de entorno (Vercel → Production)
+
+| Variable | Para qué | Estado al 5-dic-2026 |
+|---|---|---|
+| `DATABASE_URL` | Conexión a Postgres (pooler) | ✅ |
+| `AUTH_SECRET` | Firma sesiones, códigos y claves push | ✅ |
+| `OTP_COM_API_KEY` | SMS (único canal activo) | ✅ (el código quita espacios/saltos de línea) |
+| `OTP_DEV_ALLOWLIST` | Números que entran si no hay ningún canal | ✅ |
+| `SUPABASE_URL` | URL **https** de la API de Supabase (no la de la base) | ✅ corregida 4-dic |
+| `SUPABASE_ANON_KEY` | Subir fotos de perfil | ✅ |
+| `SUPABASE_SERVICE_ROLE_KEY` | Adjuntos de ofertas (secreta) | ✅ (se pegó con salto de línea; el código ya lo limpia) |
+| `WOMPI_LLAVE_PRIVADA`, `WOMPI_SECRETO_EVENTOS` | Cobros y webhook | ✅ |
+| `CRON_SECRET` | Protege el cron diario | ✅ |
+| `NEXT_PUBLIC_META_PIXEL_ID`, `META_CAPI_TOKEN` | Píxel y API de conversiones | ✅ |
+| `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_OTP_TEMPLATE` | Código por WhatsApp | Existen pero vacías/incompletas → canal apagado |
+| `WHATSAPP_AVISO_*_TEMPLATE` (7 avisos) | Avisos por WhatsApp | ❌ no existen → los avisos solo quedan en el log |
+
+`.env.example` documenta cada variable. Una clave `otp_test_` en producción
+apaga el SMS a propósito (dejaría entrar a cualquiera con 123456).
+
+## 4. Cómo diagnosticar fallas
+
+**"No me llega el código"** (la falla más común):
+1. Probar en **enganchecolombia.com/entrar**, nunca en una vista previa.
+2. `GET /api/auth/otp/canales` debe responder `["sms"]`. Si sale vacío, falta
+   o está mal `OTP_COM_API_KEY`.
+3. Logs de Vercel: cada envío aceptado deja `otp.com aceptó el envío:
+   otp_id=… canal=…`. Con ese `otp_id` se busca el envío en el panel de otp.com.
+   Errores 401/402/403 = clave o saldo; 5xx = otp.com caído (llega push al admin).
+4. Medir en Supabase: en `rate_limits`, bucket `otp_sms_celular` (pedidos)
+   frente a `otp_verificar` (gente que escribió un código). **Muchos pedidos y
+   cero verificaciones = otp.com acepta pero el SMS no llega**, y ese caso
+   **no** dispara ninguna alerta.
+
+**Subir fotos o adjuntos falla**: revisar `SUPABASE_URL` (debe ser la URL
+`https://<proyecto>.supabase.co`, no la cadena `postgres://`) y
+`SUPABASE_SERVICE_ROLE_KEY`.
+
+**La página no carga / errores**: `GET /api/health` prueba la base. Luego
+Vercel → errores y logs de producción. Supabase → logs y avisos de seguridad.
+
+**Un pago no se confirmó**: en Wompi, la "URL de eventos" debe ser
+`https://enganchecolombia.com/api/webhooks/wompi`. El webhook rechaza (401)
+eventos sin firma válida.
+
+## 5. Historial de incidentes
+
+- **1–2 dic 2026**: fotos y adjuntos fallaban porque `SUPABASE_URL` tenía la
+  cadena de la base en vez de la URL https. Corregido 4-dic.
+- **4 dic 2026, desde ~2 PM Colombia**: otp.com acepta los SMS pero no llegan.
+  No fue un despliegue ni falta de saldo. PR #15 agregó el log del
+  `otp_id` y dejó el botón "Enviar código" siempre activo. Reclamo enviado a
+  otp.com (5-dic 02:45 UTC) pidiendo revisar la ruta y activar WhatsApp como
+  respaldo. **Al 5-dic 02:45 UTC seguía sin resolverse**: 15 pedidos desde las
+  2 PM del 4-dic y 0 códigos escritos. Detalle: [`OPERACION.md`](OPERACION.md).
+
+## 6. Estado y pendientes (5-dic-2026)
+
+**PRs abiertos (borrador)**
+- #12 Código por WhatsApp en modo prueba con respaldo a SMS. Espera: plantilla
+  `enganche_codigo` aprobada, token permanente (bloqueado por la confirmación
+  por SMS de Meta) y el "hazlo" de Douglas.
+- #5 Videos de marketing (guiones y scripts; sin cambios a la app).
+
+**Pendientes de Douglas / proveedores**
+1. Respuesta de otp.com y documentos de la empresa para verificar la marca.
+2. Revisión de Meta del número de la API y las **8 plantillas** de
+   WhatsApp (1 de autenticación + 7 de avisos).
+3. Decidir si el Urgente sigue en $12.000 después del 22-dic (hoy sube solo a
+   $20.000).
+4. Coexistencia (app WhatsApp Business + API en el mismo número): choca con la
+   regla 2; no hacer nada sin su confirmación explícita.
+5. Google Play; cuenta de Wompi propia de Enganche.
+6. Primera prueba real de adjuntos desde su celular.
+
+## 7. Vacíos y deuda técnica detectados (auditoría 5-dic-2026)
+
+| # | Vacío | Riesgo | Recomendación |
+|---|---|---|---|
+| 1 | Un solo canal de ingreso (SMS) y **sin alerta cuando los SMS se aceptan pero no llegan** | Alto: nadie puede registrarse y nadie se entera (pasó el 4-dic) | Alerta push al admin si hay ≥5 pedidos y 0 verificaciones en 2 h; activar WhatsApp de respaldo (PR #12 o canal WhatsApp de otp.com) |
+| 2 | Avisos por WhatsApp sin plantillas: la solicitud de Urgente al admin, "comisión pendiente" al ganador y "por expirar" al autor **no le llegan a nadie** | Medio: dinero y ofertas que se pierden en silencio | Mientras Meta aprueba, enviar esos avisos también por push |
+| 3 | Sin tests automáticos ni CI | Medio: un cambio puede romper el ingreso o los cobros sin aviso | GitHub Action con `tsc --noEmit` y pruebas de las rutas de ingreso y del webhook de Wompi |
+| 4 | Migraciones: el historial de Supabase no coincide con `db/migrations` (0001–0012, 0036–0038 se aplicaron a mano) y no hay tabla `_migrations` | Medio: `npm run migrate` en producción reaplicaría todo | Ver regla en `CLAUDE.md`; a futuro, registrar las aplicadas |
+| 5 | `README.md` desactualizado (dice "Fase 1 WhatsApp", no menciona otp.com, Wompi, push, adjuntos) | Bajo: confunde a quien llega nuevo | Este archivo es la fuente actual; resumir el README |
+| 6 | `npm run lint` roto (`next lint` no existe en Next 16) | Bajo | Quitar el script o pasar a ESLint directo |
+| 7 | El Urgente cambia de precio solo el 22-dic | Bajo si se sabe | Decisión de Douglas antes de esa fecha |
+| 8 | PostGIS en el esquema `public` (aviso de Supabase) | Bajo | Dejarlo; moverlo es riesgoso con datos en vivo |
+| 9 | Alertas al admin solo por push, y solo a dispositivos con avisos activos | Medio | Confirmar que el celular de Douglas tiene avisos activos; sumar correo |

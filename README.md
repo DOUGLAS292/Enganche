@@ -4,6 +4,10 @@ Marketplace de demanda para producción e instalación de sistemas de aluminio y
 
 Especificación completa del producto en **[`docs/SPEC.md`](docs/SPEC.md)**.
 
+> **Estado actual, servicios, variables, diagnóstico de fallas y pendientes:**
+> ver **[`docs/CONTEXTO.md`](docs/CONTEXTO.md)** (este README cuenta la historia
+> por fases hasta sept-2026 y no está al día en todo).
+
 ## Origen de este repo
 
 Este no es el primer intento: `DOUGLAS292/Backend_app` y `DOUGLAS292/frontend-conect`
