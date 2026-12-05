@@ -81,7 +81,18 @@ export async function limpiarOtpComPendiente(): Promise<void> {
 // "entregadoPor" es el canal que eligió otp.com según sus Rutas (sms, whatsapp…).
 export type EnvioOtpCom = { ok: true; entregadoPor: string } | { ok: false; limite: boolean };
 
-export async function enviarSmsOtpCom(celular: string, clientIp?: string, intento = 0): Promise<EnvioOtpCom> {
+export async function enviarSmsOtpCom(
+  celular: string,
+  clientIp?: string,
+  intento = 0,
+  // "whatsapp": la persona lo pidió a mano porque el SMS no le llegó. Se fuerza ese
+  // canal de otp.com (la ruta de respaldo no salta si el operador marcó el SMS como entregado).
+  forzarCanal?: "whatsapp"
+): Promise<EnvioOtpCom> {
+  if (forzarCanal) {
+    const forzado = await enviarUnaVez(celular, clientIp, intento, forzarCanal);
+    return forzado === "no_sirve" ? { ok: false, limite: false } : forzado;
+  }
   const primero = await enviarUnaVez(celular, clientIp, intento);
   if (primero !== "no_sirve") return primero;
   // Las Rutas de otp.com eligieron un canal que no entrega un código para
@@ -95,7 +106,7 @@ async function enviarUnaVez(
   celular: string,
   clientIp: string | undefined,
   intento: number,
-  canalForzado?: "sms"
+  canalForzado?: "sms" | "whatsapp"
 ): Promise<EnvioOtpCom | "no_sirve"> {
   // Un doble toque en el mismo minuto repite la respuesta en lugar de cobrar dos
   // códigos. Un reenvío ("¿No te llegó?") trae otro número de intento, así que

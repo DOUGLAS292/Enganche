@@ -16,7 +16,7 @@ function obtenerIp(request: Request): string {
 }
 
 // Envía el código por SMS con otp.com y arma la respuesta.
-async function responderPorSms(celular: string, ip: string, intento: number): Promise<NextResponse> {
+async function responderPorSms(celular: string, ip: string, intento: number, via?: string): Promise<NextResponse> {
   // Cada SMS cuesta dinero: límite por número (frena el abuso contra una persona
   // y el gasto) y tope global por hora (frena el bombardeo con muchas IP).
   if (await excedioLimite("otp_sms_celular", celular, 5, 10 * 60 * 1000)) {
@@ -37,7 +37,7 @@ async function responderPorSms(celular: string, ip: string, intento: number): Pr
   // El código del SMS lo maneja otp.com; se borra cualquier código propio
   // pendiente para que no se confunda con el de WhatsApp.
   await query("delete from otps where celular = $1", [celular]);
-  const envio = await enviarSmsOtpCom(celular, isIP(ip) ? ip : undefined, intento);
+  const envio = await enviarSmsOtpCom(celular, isIP(ip) ? ip : undefined, intento, via === "whatsapp" ? "whatsapp" : undefined);
   if (!envio.ok) {
     return NextResponse.json(
       {
@@ -49,7 +49,7 @@ async function responderPorSms(celular: string, ip: string, intento: number): Pr
       { status: envio.limite ? 429 : 502 }
     );
   }
-  await query("insert into otp_canal_elegido (canal) values ($1)", ["sms"]);
+  await query("insert into otp_canal_elegido (canal) values ($1)", [envio.entregadoPor === "whatsapp" ? "whatsapp" : "sms"]);
   // Después de responder: revisa si los SMS se están quedando sin llegar.
   after(vigilarEntregaSms);
   // otp.com puede entregar por SMS o por WhatsApp según sus Rutas: se le dice a la pantalla.
@@ -101,7 +101,7 @@ export async function POST(request: Request) {
   await registrarSolicitudIp(ip);
 
   if (canal === "sms") {
-    return responderPorSms(celular, ip, intento);
+    return responderPorSms(celular, ip, intento, body?.via);
   }
 
   // Un código propio (WhatsApp o desarrollo) reemplaza cualquier SMS pendiente de otp.com.
