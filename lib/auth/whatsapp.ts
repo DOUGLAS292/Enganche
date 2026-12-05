@@ -17,11 +17,39 @@ import { normalizarCelularCO } from "@/lib/validation/telefono";
 // saliera en pantalla, cualquiera que conozca ese número entraría.
 
 const GRAPH_VERSION = "v21.0";
+// Si Meta no responde en este tiempo se pasa al SMS (la función tiene 10 s en total).
+const TIMEOUT_WHATSAPP_MS = 4_000;
 
 export function whatsappConfigurado(): boolean {
   return Boolean(
     process.env.WHATSAPP_ACCESS_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID && process.env.WHATSAPP_OTP_TEMPLATE
   );
+}
+
+// Modo prueba: con WHATSAPP_OTP_SOLO_PARA (números separados por coma) el
+// código por WhatsApp solo se usa para esos números, y la pantalla de ingreso
+// no muestra la opción de WhatsApp al público. Sirve mientras se usa el número
+// de prueba de Meta, que solo entrega a los 5 destinatarios verificados allá.
+// Vacía o sin definir = WhatsApp para todos (cuando haya número propio).
+function listaPruebaWhatsApp(): string[] | null {
+  const crudo = (process.env.WHATSAPP_OTP_SOLO_PARA ?? "").trim();
+  if (!crudo) return null;
+  return crudo
+    .split(",")
+    .map((n) => normalizarCelularCO(n))
+    .filter((n): n is string => Boolean(n));
+}
+
+// WhatsApp aparece como opción para todos en la pantalla de ingreso.
+export function whatsappPublico(): boolean {
+  return whatsappConfigurado() && listaPruebaWhatsApp() === null;
+}
+
+// En modo prueba, este celular está en la lista y recibe el código por WhatsApp
+// aunque la pantalla le haya ofrecido solo SMS.
+export function enListaPruebaWhatsApp(celular: string): boolean {
+  const lista = listaPruebaWhatsApp();
+  return whatsappConfigurado() && lista !== null && lista.includes(celular);
 }
 
 function esProduccion(): boolean {
@@ -64,6 +92,7 @@ export async function enviarOtpWhatsApp(celular: string, codigo: string): Promis
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
     },
+    signal: AbortSignal.timeout(TIMEOUT_WHATSAPP_MS),
     body: JSON.stringify({
       messaging_product: "whatsapp",
       to: destino,
