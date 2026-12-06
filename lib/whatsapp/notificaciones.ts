@@ -106,12 +106,15 @@ export async function enviarAvisoComisionPendiente(
   sistemaOProyecto: string,
   valorComision: string
 ): Promise<void> {
-  await enviarPushACelular(celular, {
+  const entregados = await enviarPushACelular(celular, {
     titulo: "Comisión pendiente",
     cuerpo: `Debes ${valorComision} de comisión por "${sistemaOProyecto}". Márcala como pagada desde la app.`,
     url: "/",
     tag: "comision",
   });
+  if (entregados === 0) {
+    console.warn(`[Enganche] La comisión pendiente de "${sistemaOProyecto}" no llegó por push (sin avisos activados). Queda visible en el inicio de la app.`);
+  }
   await enviarPlantillaUtilidad(
     celular,
     process.env.WHATSAPP_AVISO_COMISION_PENDIENTE_TEMPLATE,
@@ -126,12 +129,16 @@ export async function enviarAvisoSolicitudUrgente(
   sistemaOProyecto: string,
   valor: string
 ): Promise<void> {
-  await enviarPushACelular(celular, {
+  const entregados = await enviarPushACelular(celular, {
     titulo: "Solicitud de Urgente",
     cuerpo: `"${sistemaOProyecto}" pidió activar Urgente por ${valor}. Revisa el panel admin.`,
     url: "/admin",
     tag: "solicitud-urgente",
   });
+  if (entregados === 0) {
+    // Sin WhatsApp aprobado, el push es el único aviso: que quede visible en los registros.
+    console.error(`[Enganche] ALERTA: la solicitud de Urgente de "${sistemaOProyecto}" no llegó por push a ningún dispositivo de ${celular}. Revisa el panel admin.`);
+  }
   await enviarPlantillaUtilidad(
     celular,
     process.env.WHATSAPP_AVISO_SOLICITUD_URGENTE_TEMPLATE,
