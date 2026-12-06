@@ -113,6 +113,13 @@ export default async function PublicacionDetalle({
   const editaAdjuntos = puedeEditarAdjuntos(publicacion, usuarioId);
   const avisoFalloAdjuntos = esAutor && (await searchParams).avisoAdjuntos === "fallo";
 
+  // Historial de ediciones: lo ven el autor, los administradores y quienes se
+  // postularon (se postularon con la información de antes del cambio).
+  const cambios = await query<{ id: string; cambios: Record<string, { antes: string | null; despues: string | null }>; creado_en: string }>(
+    "select id, cambios, creado_en from publicacion_cambios where publicacion_id = $1 order by creado_en desc limit 20",
+    [id]
+  );
+
   let postulantes: Postulante[] = [];
   let miPostulacion: { estado: string; chat_abierto: boolean; mensajes_nuevos: number } | null = null;
 
@@ -209,6 +216,9 @@ export default async function PublicacionDetalle({
     garantias = rGarantias.rows;
   }
 
+  const veHistorial = esAutor || esAdmin || Boolean(miPostulacion);
+  const editable = esAutor && publicacion.estado === "abierta" && !publicacion.ganador_id;
+
   const estadoEtiqueta = ESTADO_ETIQUETA[publicacion.estado] ?? { texto: publicacion.estado, color: "#475569" };
 
   return (
@@ -250,6 +260,31 @@ export default async function PublicacionDetalle({
         <Fila etiqueta="Requiere seguridad" valor={publicacion.requiere_seguridad ? "Sí" : "No"} />
         <Fila etiqueta="Publicada" valor={formatFecha(publicacion.creado_en)} />
       </div>
+
+      {editable && (
+        <Link href={`/publicaciones/${publicacion.id}/editar`} className="boton-linea" style={{ display: "block", marginTop: 16, textAlign: "center", textDecoration: "none" }}>
+          ✏️ Editar oferta
+        </Link>
+      )}
+
+      {veHistorial && cambios.rows.length > 0 && (
+        <div className="panel" style={{ marginTop: 16, padding: "14px 16px" }}>
+          <p style={{ margin: 0, fontSize: 13, color: "var(--color-mist)" }}>Historial de cambios</p>
+          {cambios.rows.map((c) => (
+            <div key={c.id} style={{ marginTop: 8, fontSize: 13 }}>
+              <span style={{ color: "var(--color-mist)" }}>{formatFecha(c.creado_en)}</span>
+              {Object.entries(c.cambios).map(([campo, v]) => (
+                <div key={campo}>
+                  {ETIQUETA_CAMPO[campo] ?? campo}:{" "}
+                  {campo === "notas_adicionales" || campo === "sistema_o_proyecto"
+                    ? "actualizado"
+                    : `${formatoCambio(campo, v.antes)} → ${formatoCambio(campo, v.despues)}`}
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
 
       {veAdjuntos && (publicacion.notas_adicionales || (esAutor && publicacion.estado === "abierta" && !publicacion.ganador_id)) && (
         <NotasAdicionales
@@ -340,6 +375,27 @@ export default async function PublicacionDetalle({
       )}
     </main>
   );
+}
+
+const ETIQUETA_CAMPO: Record<string, string> = {
+  sistema_o_proyecto: "Descripción",
+  cantidad: "Cantidad",
+  mtr2: "Área (m²)",
+  valor_ofertado: "Valor ofertado",
+  fecha_inicio: "Fecha de inicio",
+  fecha_fin: "Fecha de fin",
+  lugar_fabricacion: "Dónde se fabrica",
+  requiere_seguridad: "Requiere seguridad",
+  notas_adicionales: "Notas adicionales",
+};
+
+function formatoCambio(campo: string, valor: string | null): string {
+  if (valor == null || valor === "") return "sin definir";
+  if (campo === "valor_ofertado") return formatCOP(Number(valor));
+  if (campo === "fecha_inicio" || campo === "fecha_fin") return formatFecha(valor);
+  if (campo === "requiere_seguridad") return valor === "true" ? "Sí" : "No";
+  if (campo === "lugar_fabricacion") return LUGAR_FABRICACION_ETIQUETA[valor] ?? valor;
+  return valor;
 }
 
 function Fila({ etiqueta, valor, destacado }: { etiqueta: string; valor: string; destacado?: boolean }) {
