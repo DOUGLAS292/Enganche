@@ -72,7 +72,7 @@ export async function POST(request: Request) {
     await query("delete from otps where celular = $1", [celular]);
     // "intento" distingue un reenvío pedido a propósito de un doble toque.
     const intento = Number.isInteger(body?.intento) && body.intento >= 0 && body.intento < 20 ? body.intento : 0;
-    const envio = await enviarSmsOtpCom(celular, isIP(ip) ? ip : undefined, intento);
+    const envio = await enviarSmsOtpCom(celular, isIP(ip) ? ip : undefined, intento, body?.via === "whatsapp" ? "whatsapp" : undefined);
     if (!envio.ok) {
       return NextResponse.json(
         {
@@ -84,10 +84,12 @@ export async function POST(request: Request) {
         { status: envio.limite ? 429 : 502 }
       );
     }
-    await query("insert into otp_canal_elegido (canal) values ($1)", [canal]);
+    await query("insert into otp_canal_elegido (canal) values ($1)", [envio.entregadoPor === "whatsapp" ? "whatsapp" : "sms"]);
     // Después de responder: revisa si los SMS se están quedando sin llegar.
     after(vigilarEntregaSms);
-    return NextResponse.json({ ok: true, celular, canal });
+    // otp.com puede entregar por SMS o por WhatsApp según sus Rutas: se le dice a la pantalla.
+    const entregadoPor = envio.entregadoPor === "whatsapp" ? "whatsapp" : "sms";
+    return NextResponse.json({ ok: true, celular, canal, entregadoPor });
   }
 
   // Un código propio (WhatsApp o desarrollo) reemplaza cualquier SMS pendiente de otp.com.

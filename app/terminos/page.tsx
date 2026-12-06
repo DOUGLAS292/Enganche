@@ -46,7 +46,7 @@ export default function TerminosPage() {
 
         <Clausula titulo="5. Funciones adicionales de pago">
           Enganche puede ofrecer funciones opcionales de pago para quien publica una oferta, como
-          destacarla como "Urgente" para avisar de inmediato a quienes califican cerca. Estas
+          destacarla como &quot;Urgente&quot; para avisar de inmediato a quienes califican cerca. Estas
           funciones son independientes de la comisión de la cláusula 4, son opcionales, y su valor
           y condiciones vigentes se muestran dentro de la plataforma en el momento de activarlas.
         </Clausula>

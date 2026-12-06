@@ -125,6 +125,14 @@ apaga el SMS a propósito (dejaría entrar a cualquiera con 123456).
    ningún código escrito (`lib/auth/vigilanciaSms.ts`, máximo una cada 2 h).
 5. En `/entrar` el usuario puede reenviar el código a los 30 s (PR #19); cada
    reenvío es un SMS nuevo (la llave de idempotencia incluye el intento).
+6. Respaldo por WhatsApp de otp.com (PRs #20, #21, #23): la pantalla dice por
+   dónde llegó el código, hay un botón "Recibir el código por WhatsApp" y el
+   reenvío usa `POST /otp/resend`. **Ojo:** otp.com marca los SMS como
+   "Entregado, esperando código" aunque no lleguen, así que el respaldo no
+   salta solo; hay que ofrecerlo al usuario o poner WhatsApp como canal
+   principal en las Rutas del panel de otp.com.
+7. Si falla el sitio o la base, `.github/workflows/salud.yml` revisa cada 30
+   minutos `/api/health` y `/entrar` y GitHub avisa por correo.
 
 **Subir fotos o adjuntos falla**: revisar `SUPABASE_URL` (debe ser la URL
 `https://<proyecto>.supabase.co`, no la cadena `postgres://`) y
@@ -132,6 +140,9 @@ apaga el SMS a propósito (dejaría entrar a cualquiera con 123456).
 
 **La página no carga / errores**: `GET /api/health` prueba la base. Luego
 Vercel → errores y logs de producción. Supabase → logs y avisos de seguridad.
+
+**Antes de fusionar**: el CI (`.github/workflows/ci.yml`) corre lint, tipos,
+tests de reglas críticas y build.
 
 **Un pago no se confirmó**: en Wompi, la "URL de eventos" debe ser
 `https://enganchecolombia.com/api/webhooks/wompi`. El webhook rechaza (401)
@@ -151,6 +162,7 @@ eventos sin firma válida.
 ## 6. Estado y pendientes (5-dic-2026)
 
 **PRs abiertos (borrador)**
+- #29 Avisos push: contar entregas y alertar si la solicitud de Urgente no llega.
 - #12 Código por WhatsApp en modo prueba con respaldo a SMS. Espera: plantilla
   `enganche_codigo` aprobada, token permanente (bloqueado por la confirmación
   por SMS de Meta) y el "hazlo" de Douglas.
@@ -173,10 +185,10 @@ eventos sin firma válida.
 |---|---|---|---|
 | 1 | Un solo canal de ingreso (SMS) | Alto: si el SMS falla nadie entra (pasó el 4-dic) | Alerta y reenvío ya hechos (PR #18, #19). Falta un segundo canal: WhatsApp de otp.com o segundo proveedor |
 | 2 | Avisos por WhatsApp sin plantillas: la solicitud de Urgente al admin, "comisión pendiente" al ganador y "por expirar" al autor **no le llegan a nadie** | Medio: dinero y ofertas que se pierden en silencio | Mientras Meta aprueba, enviar esos avisos también por push |
-| 3 | Sin tests automáticos ni CI | Medio: un cambio puede romper el ingreso o los cobros sin aviso | GitHub Action con `tsc --noEmit` y pruebas de las rutas de ingreso y del webhook de Wompi |
+| 3 | ✅ Resuelto (PR #28): hay CI, lint y tests de reglas críticas. Aún no hay tests del flujo de ingreso ni del webhook de Wompi | Bajo | Agregar esos dos |
 | 4 | Migraciones: el historial de Supabase no coincide con `db/migrations` (0001–0012, 0036–0038 se aplicaron a mano) y no hay tabla `_migrations` | Medio: `npm run migrate` en producción reaplicaría todo | Ver regla en `CLAUDE.md`; a futuro, registrar las aplicadas |
 | 5 | `README.md` desactualizado (dice "Fase 1 WhatsApp", no menciona otp.com, Wompi, push, adjuntos) | Bajo: confunde a quien llega nuevo | Este archivo es la fuente actual; resumir el README |
-| 6 | `npm run lint` roto (`next lint` no existe en Next 16) | Bajo | Quitar el script o pasar a ESLint directo |
+| 6 | ✅ Resuelto (PR #28): `npm run lint` usa ESLint directo | — | — |
 | 7 | El Urgente cambia de precio solo el 22-ene-2027 | Bajo si se sabe | Decisión de Douglas antes de esa fecha |
 | 8 | PostGIS en el esquema `public` (aviso de Supabase) | Bajo | Dejarlo; moverlo es riesgoso con datos en vivo |
 | 9 | Alertas al admin solo por push, y solo a dispositivos con avisos activos | Medio | Confirmar que el celular de Douglas tiene avisos activos; sumar correo |

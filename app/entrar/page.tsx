@@ -21,6 +21,8 @@ export default function Entrar() {
   const [canales, setCanales] = useState<Canal[]>([]);
   // Canal usado en el último envío, para reenviar por el mismo.
   const [canalUsado, setCanalUsado] = useState<Canal | null>(null);
+  // Por dónde salió de verdad (otp.com puede mandar el "SMS" por WhatsApp).
+  const [entregadoPor, setEntregadoPor] = useState<Canal | null>(null);
   // Cuántos envíos lleva este celular en esta pantalla (cada reenvío es un SMS nuevo).
   const [envios, setEnvios] = useState(0);
   const [segundosReenvio, setSegundosReenvio] = useState(0);
@@ -41,7 +43,7 @@ export default function Entrar() {
       .catch(() => setCanales([]));
   }, []);
 
-  async function pedirCodigo(canal: Canal | null, esReenvio = false) {
+  async function pedirCodigo(canal: Canal | null, esReenvio = false, via?: "whatsapp") {
     setError(null);
     setAviso(null);
     setCargando(true);
@@ -49,7 +51,7 @@ export default function Entrar() {
       const res = await fetch("/api/auth/otp/solicitar", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ celular, canal, intento: esReenvio ? envios : 0 }),
+        body: JSON.stringify({ celular, canal, intento: esReenvio ? envios : 0, ...(via ? { via } : {}) }),
       });
       const data = await res.json();
       if (!data.ok) {
@@ -61,6 +63,7 @@ export default function Entrar() {
       setCelular(data.celular);
       setCodigoDesarrollo(data.codigoDesarrollo ?? null);
       setCanalUsado(data.canal ?? canal);
+      setEntregadoPor(data.entregadoPor ?? data.canal ?? null);
       setEnvios(esReenvio ? envios + 1 : 1);
       setSegundosReenvio(ESPERA_REENVIO_SEG);
       if (esReenvio) {
@@ -151,8 +154,11 @@ export default function Entrar() {
       {paso === "codigo" && (
         <form onSubmit={verificarCodigo}>
           <p style={{ color: "var(--color-mist)" }}>
-            Escribe el código de 6 dígitos que te enviamos {canalUsado ? `por ${ETIQUETA[canalUsado]} ` : ""}al {celular}.
-            {canalUsado === "sms" && " Puede tardar hasta un minuto; búscalo en tus mensajes de texto, no en WhatsApp."}
+            Escribe el código de 6 dígitos que te enviamos {entregadoPor ? `por ${ETIQUETA[entregadoPor]} ` : ""}al {celular}.
+            {canalUsado === "sms" &&
+              (entregadoPor === "whatsapp"
+                ? " Búscalo en tus chats de WhatsApp."
+                : " Puede tardar hasta un minuto. Búscalo en tus mensajes de texto y también en WhatsApp.")}
           </p>
           {codigoDesarrollo && (
             <p style={{ color: "var(--color-acento-claro)", fontSize: 13 }}>
@@ -188,6 +194,17 @@ export default function Entrar() {
           >
             {segundosReenvio > 0 ? `¿No te llegó? Reenviar en ${segundosReenvio} s` : "¿No te llegó? Reenviar código"}
           </button>
+          {canalUsado === "sms" && entregadoPor !== "whatsapp" && (
+            <button
+              type="button"
+              disabled={cargando || segundosReenvio > 0}
+              onClick={() => pedirCodigo(canalUsado, true, "whatsapp")}
+              className="boton-linea"
+              style={{ width: "100%", marginTop: 8 }}
+            >
+              {segundosReenvio > 0 ? "Si el SMS no llega, podrás pedirlo por WhatsApp" : "Recibir el código por WhatsApp"}
+            </button>
+          )}
           <button type="button" onClick={() => {
               setPaso("celular");
               setCodigo("");

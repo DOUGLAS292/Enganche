@@ -10,6 +10,7 @@ import AccionesAutor from "./AccionesAutor";
 import AccionPostulante from "./AccionPostulante";
 import AccionesCompletada from "./AccionesCompletada";
 import Adjuntos from "./Adjuntos";
+import NotasAdicionales from "./NotasAdicionales";
 import { adjuntosConfigurados, listarAdjuntos, puedeEditarAdjuntos, puedeVerAdjuntos } from "@/lib/storage/adjuntos";
 
 const NIVEL_ETIQUETA: Record<string, string> = {
@@ -48,6 +49,7 @@ type Publicacion = {
   requiere_seguridad: boolean;
   mtr2: string | null;
   lugar_fabricacion: "instalaciones_ofertante" | "taller_postulante" | null;
+  notas_adicionales: string | null;
 };
 
 const LUGAR_FABRICACION_ETIQUETA: Record<string, string> = {
@@ -63,6 +65,8 @@ type Postulante = {
   rating_promedio: number | null;
   trabajos_completados: number;
   verificado: boolean;
+  chat_abierto: boolean;
+  mensajes_nuevos: number;
 };
 
 export default async function PublicacionDetalle({
@@ -82,7 +86,7 @@ export default async function PublicacionDetalle({
     `select
        p.id, p.tipo_trabajo, p.nivel_sistema, p.sistema_o_proyecto, p.cantidad,
        p.valor_ofertado, p.ciudad, p.region, p.estado, p.creado_en,
-       p.autor_id, p.ganador_id, p.fecha_inicio, p.fecha_fin, p.requiere_seguridad, p.mtr2, p.lugar_fabricacion,
+       p.autor_id, p.ganador_id, p.fecha_inicio, p.fecha_fin, p.requiere_seguridad, p.mtr2, p.lugar_fabricacion, p.notas_adicionales,
        u.nombre_razon_social as autor_nombre, u.rating_promedio as autor_rating,
        u.trabajos_completados as autor_trabajos, u.verificado as autor_verificado
      from publicaciones p
@@ -109,24 +113,49 @@ export default async function PublicacionDetalle({
   const editaAdjuntos = puedeEditarAdjuntos(publicacion, usuarioId);
   const avisoFalloAdjuntos = esAutor && (await searchParams).avisoAdjuntos === "fallo";
 
+  // Historial de ediciones: lo ven el autor, los administradores y quienes se
+  // postularon (se postularon con la información de antes del cambio).
+  const cambios = await query<{ id: string; cambios: Record<string, { antes: string | null; despues: string | null }>; creado_en: string }>(
+    "select id, cambios, creado_en from publicacion_cambios where publicacion_id = $1 order by creado_en desc limit 20",
+    [id]
+  );
+
   let postulantes: Postulante[] = [];
-  let miPostulacion: { estado: string } | null = null;
+  let miPostulacion: { estado: string; chat_abierto: boolean; mensajes_nuevos: number } | null = null;
 
   if (esAutor) {
     const r = await query<Postulante>(
       `select
          po.postulante_id, po.estado, u.nombre_razon_social, u.ciudad,
-         u.rating_promedio, u.trabajos_completados, u.verificado
+         u.rating_promedio, u.trabajos_completados, u.verificado,
+         (cp.postulante_id is not null) as chat_abierto,
+         (
+           select count(*)::int from mensajes m
+           where m.publicacion_id = po.publicacion_id and m.ganador_id = po.postulante_id
+             and m.emisor_id != $2 and cp.postulante_id is not null
+             and m.creado_en > coalesce(cp.autor_leido_hasta, '-infinity')
+         ) as mensajes_nuevos
        from postulaciones po
        join usuarios u on u.id = po.postulante_id
+       left join chats_previos cp on cp.publicacion_id = po.publicacion_id and cp.postulante_id = po.postulante_id
        where po.publicacion_id = $1
        order by po.creado_en asc`,
-      [id]
+      [id, usuarioId]
     );
     postulantes = r.rows;
   } else if (!esGanador) {
-    const r = await query<{ estado: string }>(
-      "select estado from postulaciones where publicacion_id = $1 and postulante_id = $2",
+    const r = await query<{ estado: string; chat_abierto: boolean; mensajes_nuevos: number }>(
+      `select po.estado,
+         (cp.postulante_id is not null) as chat_abierto,
+         (
+           select count(*)::int from mensajes m
+           where m.publicacion_id = po.publicacion_id and m.ganador_id = po.postulante_id
+             and m.emisor_id != $2 and cp.postulante_id is not null
+             and m.creado_en > coalesce(cp.postulante_leido_hasta, '-infinity')
+         ) as mensajes_nuevos
+       from postulaciones po
+       left join chats_previos cp on cp.publicacion_id = po.publicacion_id and cp.postulante_id = po.postulante_id
+       where po.publicacion_id = $1 and po.postulante_id = $2`,
       [id, usuarioId]
     );
     miPostulacion = r.rows[0] ?? null;
@@ -187,6 +216,9 @@ export default async function PublicacionDetalle({
     garantias = rGarantias.rows;
   }
 
+  const veHistorial = esAutor || esAdmin || Boolean(miPostulacion);
+  const editable = esAutor && publicacion.estado === "abierta" && !publicacion.ganador_id;
+
   const estadoEtiqueta = ESTADO_ETIQUETA[publicacion.estado] ?? { texto: publicacion.estado, color: "#475569" };
 
   return (
@@ -220,15 +252,47 @@ export default async function PublicacionDetalle({
           <Fila etiqueta="Dónde se fabrica" valor={LUGAR_FABRICACION_ETIQUETA[publicacion.lugar_fabricacion]} />
         )}
         <Fila etiqueta="Valor ofertado" valor={formatCOP(publicacion.valor_ofertado)} destacado />
-        {publicacion.fecha_inicio && (
-          <Fila
-            etiqueta="Fechas"
-            valor={`${formatFecha(publicacion.fecha_inicio)}${publicacion.fecha_fin ? ` → ${formatFecha(publicacion.fecha_fin)}` : ""}`}
-          />
-        )}
+        <Fila etiqueta="Fecha de inicio" valor={publicacion.fecha_inicio ? formatFecha(publicacion.fecha_inicio) : "Sin definir"} />
+        <Fila etiqueta="Fecha de fin" valor={publicacion.fecha_fin ? formatFecha(publicacion.fecha_fin) : "Sin definir"} />
+        <p style={{ margin: "0 0 4px", fontSize: 12, color: "var(--color-mist)" }}>
+          Son las fechas en que verdaderamente se necesita hacer el trabajo, no la fecha de publicación ni de cierre de la oferta.
+        </p>
         <Fila etiqueta="Requiere seguridad" valor={publicacion.requiere_seguridad ? "Sí" : "No"} />
         <Fila etiqueta="Publicada" valor={formatFecha(publicacion.creado_en)} />
       </div>
+
+      {editable && (
+        <Link href={`/publicaciones/${publicacion.id}/editar`} className="boton-linea" style={{ display: "block", marginTop: 16, textAlign: "center", textDecoration: "none" }}>
+          ✏️ Editar oferta
+        </Link>
+      )}
+
+      {veHistorial && cambios.rows.length > 0 && (
+        <div className="panel" style={{ marginTop: 16, padding: "14px 16px" }}>
+          <p style={{ margin: 0, fontSize: 13, color: "var(--color-mist)" }}>Historial de cambios</p>
+          {cambios.rows.map((c) => (
+            <div key={c.id} style={{ marginTop: 8, fontSize: 13 }}>
+              <span style={{ color: "var(--color-mist)" }}>{formatFecha(c.creado_en)}</span>
+              {Object.entries(c.cambios).map(([campo, v]) => (
+                <div key={campo}>
+                  {ETIQUETA_CAMPO[campo] ?? campo}:{" "}
+                  {campo === "notas_adicionales" || campo === "sistema_o_proyecto"
+                    ? "actualizado"
+                    : `${formatoCambio(campo, v.antes)} → ${formatoCambio(campo, v.despues)}`}
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {veAdjuntos && (publicacion.notas_adicionales || (esAutor && publicacion.estado === "abierta" && !publicacion.ganador_id)) && (
+        <NotasAdicionales
+          publicacionId={publicacion.id}
+          notaInicial={publicacion.notas_adicionales}
+          puedeEditar={esAutor && publicacion.estado === "abierta" && !publicacion.ganador_id}
+        />
+      )}
 
       {veAdjuntos && (
         <Adjuntos
@@ -288,6 +352,16 @@ export default async function PublicacionDetalle({
           {miPostulacion ? (
             <div style={{ marginTop: 20, padding: "12px 16px", borderRadius: 10, border: "1px dashed var(--color-borde)", color: "var(--color-mist)", fontSize: 13 }}>
               {miPostulacion.estado === "pendiente" && "Ya te postulaste — pendiente de que el autor elija."}
+              {miPostulacion.estado === "pendiente" && miPostulacion.chat_abierto && publicacion.estado === "abierta" && (
+                <Link
+                  href={`/publicaciones/${publicacion.id}/chat`}
+                  style={{ display: "block", marginTop: 8, color: "var(--color-acento-claro)", fontWeight: 700, textDecoration: "underline" }}
+                >
+                  {miPostulacion.mensajes_nuevos > 0
+                    ? `🔔 Quien publicó quiere hablar contigo — ${miPostulacion.mensajes_nuevos} mensaje${miPostulacion.mensajes_nuevos === 1 ? "" : "s"} nuevo${miPostulacion.mensajes_nuevos === 1 ? "" : "s"}`
+                    : "💬 Quien publicó quiere hablar contigo — ir al chat"}
+                </Link>
+              )}
               {miPostulacion.estado === "rechazada" && "No fuiste el elegido esta vez."}
             </div>
           ) : publicacion.estado === "abierta" ? (
@@ -301,6 +375,27 @@ export default async function PublicacionDetalle({
       )}
     </main>
   );
+}
+
+const ETIQUETA_CAMPO: Record<string, string> = {
+  sistema_o_proyecto: "Descripción",
+  cantidad: "Cantidad",
+  mtr2: "Área (m²)",
+  valor_ofertado: "Valor ofertado",
+  fecha_inicio: "Fecha de inicio",
+  fecha_fin: "Fecha de fin",
+  lugar_fabricacion: "Dónde se fabrica",
+  requiere_seguridad: "Requiere seguridad",
+  notas_adicionales: "Notas adicionales",
+};
+
+function formatoCambio(campo: string, valor: string | null): string {
+  if (valor == null || valor === "") return "sin definir";
+  if (campo === "valor_ofertado") return formatCOP(Number(valor));
+  if (campo === "fecha_inicio" || campo === "fecha_fin") return formatFecha(valor);
+  if (campo === "requiere_seguridad") return valor === "true" ? "Sí" : "No";
+  if (campo === "lugar_fabricacion") return LUGAR_FABRICACION_ETIQUETA[valor] ?? valor;
+  return valor;
 }
 
 function Fila({ etiqueta, valor, destacado }: { etiqueta: string; valor: string; destacado?: boolean }) {

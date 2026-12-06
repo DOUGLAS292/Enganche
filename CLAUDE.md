@@ -35,8 +35,9 @@ sesión de Claude empieza sin recuerdos; lo que no esté escrito aquí, en
 ## Cómo trabajar en este repo
 
 - Rama por tarea, PR en borrador, descripción en español sencillo.
-- Verificar con `npx tsc --noEmit` (no hay tests ni CI todavía; `npm run lint`
-  no sirve en Next 16 porque `next lint` ya no existe).
+- Verificar antes de cada push: `npm run lint`, `npm run typecheck`,
+  `npm test` y `npm run build` (son los mismos pasos del CI de GitHub Actions;
+  nada se fusiona con la luz roja).
 - **Migraciones**: archivo nuevo en `db/migrations/NNNN_nombre.sql` **y**
   aplicarlo en Supabase con la herramienta `apply_migration` (proyecto
   "Enganche"). En producción no existe la tabla `_migrations`, así

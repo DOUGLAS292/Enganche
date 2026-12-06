@@ -78,15 +78,86 @@ export async function limpiarOtpComPendiente(): Promise<void> {
   store.delete(COOKIE);
 }
 
-export type EnvioOtpCom = { ok: true } | { ok: false; limite: boolean };
+// "entregadoPor" es el canal que eligió otp.com según sus Rutas (sms, whatsapp…).
+export type EnvioOtpCom = { ok: true; entregadoPor: string } | { ok: false; limite: boolean };
 
-export async function enviarSmsOtpCom(celular: string, clientIp?: string, intento = 0): Promise<EnvioOtpCom> {
+export async function enviarSmsOtpCom(
+  celular: string,
+  clientIp?: string,
+  intento = 0,
+  // "whatsapp": la persona lo pidió a mano porque el SMS no le llegó. Se fuerza ese
+  // canal de otp.com (la ruta de respaldo no salta si el operador marcó el SMS como entregado).
+  forzarCanal?: "whatsapp"
+): Promise<EnvioOtpCom> {
+  if (forzarCanal) {
+    // Camino documentado por otp.com: POST /otp/resend con el canal pedido sobre el
+    // envío pendiente (el campo "channel" en /send no está documentado y otp.com
+    // lo ignoró: los pedidos de WhatsApp salieron igual por SMS).
+    const reenviado = await reenviarPorCanal(celular, forzarCanal);
+    if (reenviado) return reenviado;
+    const forzado = await enviarUnaVez(celular, clientIp, intento, forzarCanal);
+    return forzado === "no_sirve" ? { ok: false, limite: false } : forzado;
+  }
+  const primero = await enviarUnaVez(celular, clientIp, intento);
+  if (primero !== "no_sirve") return primero;
+  // Las Rutas de otp.com eligieron un canal que no entrega un código para
+  // escribir (p. ej. WhatsApp con enlace). Para no dejar a la persona sin
+  // código, se pide de nuevo forzando el SMS.
+  const porSms = await enviarUnaVez(celular, clientIp, intento, "sms");
+  return porSms === "no_sirve" ? { ok: false, limite: false } : porSms;
+}
+
+// Mueve el envío pendiente de este celular a otro canal (POST /otp/resend).
+// null = no se pudo por esta vía (sin envío pendiente, respuesta sin código para
+// escribir, etc.) y se intenta el camino anterior.
+async function reenviarPorCanal(celular: string, canal: "whatsapp"): Promise<EnvioOtpCom | null> {
+  const otpId = await leerOtpId(celular);
+  if (!otpId) return null;
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}/resend`, {
+      method: "POST",
+      headers: encabezados(),
+      body: JSON.stringify({ otp_id: otpId, channel: canal }),
+      signal: AbortSignal.timeout(TIMEOUT_ENVIO_MS),
+    });
+  } catch (err) {
+    console.error("[Enganche] Error de red reenviando con otp.com:", err);
+    return null;
+  }
+  if (!res.ok) {
+    console.error(`[Enganche] otp.com no reenvió por ${canal} (${res.status}): ${await res.text()}`);
+    // 429 = el reenvío cayó dentro de la espera mínima de otp.com.
+    return res.status === 429 ? { ok: false, limite: true } : null;
+  }
+  const datos = (await res.json().catch(() => null)) as {
+    otp_id?: string;
+    channel?: string;
+    completion?: string;
+    action_url?: string | null;
+  } | null;
+  if (!datos?.otp_id || datos.completion !== "code" || datos.action_url) {
+    console.error(`[Enganche] otp.com reenvió con una respuesta que no sirve para esta pantalla: ${JSON.stringify(datos)}`);
+    return null;
+  }
+  console.log(`[Enganche] otp.com reenvió: otp_id=${datos.otp_id} canal=${datos.channel ?? "desconocido"}`);
+  await guardarOtpId(celular, datos.otp_id);
+  return { ok: true, entregadoPor: datos.channel ?? canal };
+}
+
+async function enviarUnaVez(
+  celular: string,
+  clientIp: string | undefined,
+  intento: number,
+  canalForzado?: "sms" | "whatsapp"
+): Promise<EnvioOtpCom | "no_sirve"> {
   // Un doble toque en el mismo minuto repite la respuesta en lugar de cobrar dos
   // códigos. Un reenvío ("¿No te llegó?") trae otro número de intento, así que
   // sí sale un SMS nuevo aunque caiga en el mismo minuto.
-  const idempotencia = `enganche-login:${celular}:${Math.floor(Date.now() / 60_000)}:${intento}`;
+  const idempotencia = `enganche-login:${celular}:${Math.floor(Date.now() / 60_000)}:${intento}${canalForzado ? `:${canalForzado}` : ""}`;
   const cuerpo: Record<string, string> = { recipient: celular, locale: "es" };
   if (clientIp) cuerpo.client_ip = clientIp;
+  if (canalForzado) cuerpo.channel = canalForzado;
 
   // Un fallo de red o un error 5xx se reintenta una vez: la misma llave de
   // idempotencia evita que se cobren o envíen dos códigos.
@@ -134,14 +205,14 @@ export async function enviarSmsOtpCom(celular: string, clientIp?: string, intent
   // escribir (p. ej. WhatsApp por enlace), esta pantalla no puede completarlo.
   if (!datos?.otp_id || datos.completion !== "code" || datos.action_url) {
     console.error(`[Enganche] otp.com devolvió una respuesta que no sirve para esta pantalla: ${JSON.stringify(datos)}`);
-    return { ok: false, limite: false };
+    return "no_sirve";
   }
 
   // Sin el celular: solo lo necesario para buscar este envío en el panel de otp.com
   // si alguien dice que el código no le llegó (canal = sms, whatsapp, etc.).
   console.log(`[Enganche] otp.com aceptó el envío: otp_id=${datos.otp_id} canal=${datos.channel ?? "desconocido"}`);
   await guardarOtpId(celular, datos.otp_id);
-  return { ok: true };
+  return { ok: true, entregadoPor: datos.channel ?? "sms" };
 }
 
 export type ResultadoVerificacionOtpCom =
