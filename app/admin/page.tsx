@@ -145,7 +145,7 @@ export default async function AdminComisiones() {
       </div>
 
       <h2 style={{ fontSize: 16, marginTop: 28 }}>
-        Solicitudes de "Urgente"{urgentes.length > 0 ? ` (${urgentes.length})` : ""}
+        Solicitudes de &quot;Urgente&quot;{urgentes.length > 0 ? ` (${urgentes.length})` : ""}
       </h2>
 
       {urgentes.length === 0 && (

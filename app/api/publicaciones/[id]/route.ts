@@ -6,6 +6,7 @@ import { formatCOP } from "@/lib/format";
 import { obtenerUsuarioIdDeSesion } from "@/lib/auth/session";
 import { validarNotaAdicional } from "@/lib/validation/notasAdicionales";
 import { excedioLimite, registrarIntento } from "@/lib/rateLimit";
+import { esAutor, puedeEditarOferta } from "@/lib/reglas/oferta";
 import { puedeVerAdjuntos, usuarioYAdmin } from "@/lib/storage/adjuntos";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -76,10 +77,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     "select autor_id, estado, ganador_id from publicaciones where id = $1",
     [id]
   )).rows[0];
-  if (!fila || fila.autor_id !== usuarioId) {
+  if (!fila || !esAutor(fila, usuarioId)) {
     return NextResponse.json({ ok: false, error: "No autorizado." }, { status: 403 });
   }
-  if (fila.estado !== "abierta" || fila.ganador_id) {
+  if (!puedeEditarOferta(fila, usuarioId)) {
     return NextResponse.json(
       { ok: false, error: "Las notas solo se pueden editar mientras la oferta está abierta y sin elegido." },
       { status: 409 }
@@ -152,7 +153,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   if (!actual || actual.autor_id !== usuarioId) {
     return NextResponse.json({ ok: false, error: "No autorizado." }, { status: 403 });
   }
-  if (actual.estado !== "abierta" || actual.ganador_id) {
+  if (!puedeEditarOferta({ autor_id: String(actual.autor_id), estado: String(actual.estado), ganador_id: (actual.ganador_id as string | null) ?? null }, usuarioId)) {
     return NextResponse.json(
       { ok: false, error: "Solo puedes editar una oferta abierta y sin elegido." },
       { status: 409 }

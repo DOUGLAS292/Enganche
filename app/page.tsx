@@ -1,3 +1,4 @@
+import { comisionBloqueaCuenta } from "@/lib/pagos/bloqueo";
 import Link from "next/link";
 import AvisoAdmin from "./AvisoAdmin";
 import type { CSSProperties } from "react";
@@ -114,9 +115,7 @@ export default async function Home() {
 
     if (comisionesDeuda.rows.length > 0) {
       const total = comisionesDeuda.rows.reduce((acc, c) => acc + Number(c.valor_comision), 0);
-      const bloqueado = comisionesDeuda.rows.some(
-        (c) => c.estado === "rechazada" || Date.now() - new Date(c.creado_en).getTime() >= 7 * 24 * 60 * 60 * 1000
-      );
+      const bloqueado = comisionesDeuda.rows.some((c) => comisionBloqueaCuenta(c.estado, c.creado_en));
       const primera = comisionesDeuda.rows[0];
       deudaComision = {
         publicacionId: primera.publicacion_id,
