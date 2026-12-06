@@ -96,7 +96,9 @@ export async function enviarPushAUsuario(usuarioId: string, aviso: AvisoPush): P
   }
 }
 
-export async function enviarPushACelular(celular: string, aviso: AvisoPush): Promise<void> {
+// Devuelve a cuántos dispositivos llegó el aviso (0 = la persona no tiene los
+// avisos activados, o el envío falló). Nunca lanza error.
+export async function enviarPushACelular(celular: string, aviso: AvisoPush): Promise<number> {
   try {
     const r = await query<Suscripcion>(
       `select s.id, s.endpoint, s.p256dh, s.auth
@@ -104,9 +106,10 @@ export async function enviarPushACelular(celular: string, aviso: AvisoPush): Pro
        where u.celular = $1`,
       [celular]
     );
-    await enviarASuscripciones(r.rows, aviso);
+    return await enviarASuscripciones(r.rows, aviso);
   } catch (err) {
     console.error("[Enganche] Error enviando aviso push:", err);
+    return 0;
   }
 }
 
