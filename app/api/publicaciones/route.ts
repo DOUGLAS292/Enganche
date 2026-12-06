@@ -5,6 +5,9 @@ import { regionParaCiudad, normalizarCiudad } from "@/lib/constants/regiones";
 import { excedioLimite, registrarIntento } from "@/lib/rateLimit";
 import { minimoPorM2, valorMinimo } from "@/lib/constants/precios";
 import { formatCOP } from "@/lib/format";
+import { validarNotaAdicional } from "@/lib/validation/notasAdicionales";
+
+const FECHA_ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 const TIPOS_TRABAJO = ["produccion", "instalacion"];
 const NIVELES_SISTEMA = ["tradicional", "superior", "especializada"];
@@ -150,6 +153,13 @@ export async function POST(request: Request) {
       { status: 400 }
     );
   }
+  if ((fechaInicio && !FECHA_ISO.test(fechaInicio)) || (fechaFin && !FECHA_ISO.test(fechaFin))) {
+    return NextResponse.json({ ok: false, error: "Las fechas no son válidas." }, { status: 400 });
+  }
+  const nota = validarNotaAdicional(body?.notasAdicionales);
+  if (!nota.ok) {
+    return NextResponse.json({ ok: false, error: nota.error }, { status: 400 });
+  }
   if (fechaInicio && fechaFin && fechaFin < fechaInicio) {
     return NextResponse.json({ ok: false, error: "La fecha de finalización no puede ser antes de la de inicio." }, { status: 400 });
   }
@@ -177,6 +187,7 @@ export async function POST(request: Request) {
     requiereSeguridad,
     mtr2,
     lugarFabricacion,
+    nota.valor,
   ];
 
   let ubicacionExpr = "null";
@@ -189,8 +200,8 @@ export async function POST(request: Request) {
     `insert into publicaciones
        (autor_id, tipo_trabajo, nivel_sistema, sistema_o_proyecto, cantidad,
         valor_ofertado, ciudad, region, fecha_inicio, fecha_fin,
-        requiere_seguridad, mtr2, lugar_fabricacion, ubicacion, estado, creado_en)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, ${ubicacionExpr}, 'abierta', now())
+        requiere_seguridad, mtr2, lugar_fabricacion, notas_adicionales, ubicacion, estado, creado_en)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, ${ubicacionExpr}, 'abierta', now())
      returning id`,
     params
   );
