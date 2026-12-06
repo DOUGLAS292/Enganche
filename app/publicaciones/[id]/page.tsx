@@ -10,6 +10,7 @@ import AccionesAutor from "./AccionesAutor";
 import AccionPostulante from "./AccionPostulante";
 import AccionesCompletada from "./AccionesCompletada";
 import Adjuntos from "./Adjuntos";
+import NotasAdicionales from "./NotasAdicionales";
 import { adjuntosConfigurados, listarAdjuntos, puedeEditarAdjuntos, puedeVerAdjuntos } from "@/lib/storage/adjuntos";
 
 const NIVEL_ETIQUETA: Record<string, string> = {
@@ -48,6 +49,7 @@ type Publicacion = {
   requiere_seguridad: boolean;
   mtr2: string | null;
   lugar_fabricacion: "instalaciones_ofertante" | "taller_postulante" | null;
+  notas_adicionales: string | null;
 };
 
 const LUGAR_FABRICACION_ETIQUETA: Record<string, string> = {
@@ -84,7 +86,7 @@ export default async function PublicacionDetalle({
     `select
        p.id, p.tipo_trabajo, p.nivel_sistema, p.sistema_o_proyecto, p.cantidad,
        p.valor_ofertado, p.ciudad, p.region, p.estado, p.creado_en,
-       p.autor_id, p.ganador_id, p.fecha_inicio, p.fecha_fin, p.requiere_seguridad, p.mtr2, p.lugar_fabricacion,
+       p.autor_id, p.ganador_id, p.fecha_inicio, p.fecha_fin, p.requiere_seguridad, p.mtr2, p.lugar_fabricacion, p.notas_adicionales,
        u.nombre_razon_social as autor_nombre, u.rating_promedio as autor_rating,
        u.trabajos_completados as autor_trabajos, u.verificado as autor_verificado
      from publicaciones p
@@ -240,15 +242,22 @@ export default async function PublicacionDetalle({
           <Fila etiqueta="Dónde se fabrica" valor={LUGAR_FABRICACION_ETIQUETA[publicacion.lugar_fabricacion]} />
         )}
         <Fila etiqueta="Valor ofertado" valor={formatCOP(publicacion.valor_ofertado)} destacado />
-        {publicacion.fecha_inicio && (
-          <Fila
-            etiqueta="Fechas"
-            valor={`${formatFecha(publicacion.fecha_inicio)}${publicacion.fecha_fin ? ` → ${formatFecha(publicacion.fecha_fin)}` : ""}`}
-          />
-        )}
+        <Fila etiqueta="Fecha de inicio" valor={publicacion.fecha_inicio ? formatFecha(publicacion.fecha_inicio) : "Sin definir"} />
+        <Fila etiqueta="Fecha de fin" valor={publicacion.fecha_fin ? formatFecha(publicacion.fecha_fin) : "Sin definir"} />
+        <p style={{ margin: "0 0 4px", fontSize: 12, color: "var(--color-mist)" }}>
+          Son las fechas en que verdaderamente se necesita hacer el trabajo, no la fecha de publicación ni de cierre de la oferta.
+        </p>
         <Fila etiqueta="Requiere seguridad" valor={publicacion.requiere_seguridad ? "Sí" : "No"} />
         <Fila etiqueta="Publicada" valor={formatFecha(publicacion.creado_en)} />
       </div>
+
+      {veAdjuntos && (publicacion.notas_adicionales || (esAutor && publicacion.estado === "abierta" && !publicacion.ganador_id)) && (
+        <NotasAdicionales
+          publicacionId={publicacion.id}
+          notaInicial={publicacion.notas_adicionales}
+          puedeEditar={esAutor && publicacion.estado === "abierta" && !publicacion.ganador_id}
+        />
+      )}
 
       {veAdjuntos && (
         <Adjuntos

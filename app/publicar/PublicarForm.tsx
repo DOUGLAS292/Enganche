@@ -1,5 +1,6 @@
 "use client";
 
+import { MAX_NOTAS_ADICIONALES, validarNotaAdicional } from "@/lib/validation/notasAdicionales";
 import { useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -38,6 +39,7 @@ export default function PublicarForm({ adjuntosActivos }: { adjuntosActivos: boo
   const [valorOfertado, setValorOfertado] = useState("");
   const [fechaInicio, setFechaInicio] = useState("");
   const [fechaFin, setFechaFin] = useState("");
+  const [notas, setNotas] = useState("");
   const [ciudad, setCiudad] = useState("");
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [estadoUbicacion, setEstadoUbicacion] = useState<EstadoUbicacion>("sin_pedir");
@@ -89,6 +91,15 @@ export default function PublicarForm({ adjuntosActivos }: { adjuntosActivos: boo
   async function enviar(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    if (fechaInicio && fechaFin && fechaFin < fechaInicio) {
+      setError("La fecha de fin no puede ser antes de la fecha de inicio.");
+      return;
+    }
+    const notaValidada = validarNotaAdicional(notas);
+    if (!notaValidada.ok) {
+      setError(notaValidada.error);
+      return;
+    }
     setCargando(true);
     try {
       const res = await fetch("/api/publicaciones", {
@@ -103,6 +114,7 @@ export default function PublicarForm({ adjuntosActivos }: { adjuntosActivos: boo
           valorOfertado: Number(valorOfertado),
           fechaInicio: fechaInicio || undefined,
           fechaFin: fechaFin || undefined,
+          notasAdicionales: notas.trim() || undefined,
           ciudad,
           lat: coords?.lat,
           lng: coords?.lng,
@@ -222,10 +234,28 @@ export default function PublicarForm({ adjuntosActivos }: { adjuntosActivos: boo
           <Campo etiqueta="Fecha de inicio (opcional)">
             <input type="date" value={fechaInicio} onChange={(e) => setFechaInicio(e.target.value)} className="input-vidrio" />
           </Campo>
-          <Campo etiqueta="Fecha de finalización (opcional)">
-            <input type="date" value={fechaFin} onChange={(e) => setFechaFin(e.target.value)} className="input-vidrio" />
+          <Campo etiqueta="Fecha de fin (opcional)">
+            <input type="date" value={fechaFin} min={fechaInicio || undefined} onChange={(e) => setFechaFin(e.target.value)} className="input-vidrio" />
           </Campo>
         </div>
+        <p style={{ margin: "6px 0 0", fontSize: 12, color: "var(--color-mist)" }}>
+          Escribe aquí las fechas en que verdaderamente se necesita hacer el trabajo: desde cuándo se puede empezar (inicio) y para cuándo debe estar terminado (fin). No es la fecha de publicación ni de cierre de la oferta.
+        </p>
+
+        <Campo etiqueta="Notas adicionales (opcional)">
+          <textarea
+            value={notas}
+            onChange={(e) => setNotas(e.target.value)}
+            maxLength={MAX_NOTAS_ADICIONALES}
+            rows={4}
+            className="input-vidrio"
+            style={{ resize: "vertical" }}
+            placeholder="Ej: Los vidrios ya están cortados y en la obra. Hay andamio. Pago 50% anticipo y 50% al entregar."
+          />
+          <p style={{ margin: "6px 0 0", fontSize: 12, color: "var(--color-mist)" }}>
+            Amplía la información de la oferta: material ya disponible, si se produce en planta, transporte, andamio, forma de pago. No pongas teléfonos, correos ni enlaces: para hablar usen el chat de Enganche. ({notas.length}/{MAX_NOTAS_ADICIONALES})
+          </p>
+        </Campo>
 
         <Campo etiqueta="Ciudad">
           <input value={ciudad} onChange={(e) => setCiudad(e.target.value)} required className="input-vidrio" placeholder="Ej: Cali" />
