@@ -154,6 +154,25 @@ export default function AccionesAutor({
     }
   }
 
+  async function reactivar() {
+    if (!confirm("¿Reabrir esta oferta? Volverá a aparecer en el feed y recibirá postulaciones.")) return;
+    setError(null);
+    setCargando("reactivar");
+    try {
+      const res = await fetch(`/api/publicaciones/${publicacionId}/reactivar`, { method: "POST" });
+      const data = await res.json();
+      if (!data.ok) {
+        setError(data.error ?? "No se pudo reabrir.");
+        return;
+      }
+      router.refresh();
+    } catch {
+      setError("Error de conexión.");
+    } finally {
+      setCargando(null);
+    }
+  }
+
   async function renovar() {
     setError(null);
     setCargando("renovar");
@@ -273,6 +292,17 @@ export default function AccionesAutor({
             </button>
           </div>
         </>
+      )}
+
+      {estadoPublicacion === "cancelada" && (
+        <div style={{ marginTop: 14 }}>
+          <p style={{ margin: "0 0 8px", fontSize: 13, color: "var(--color-mist)" }}>
+            Cancelaste esta oferta. Si fue por error, puedes reabrirla: vuelve al feed con sus postulantes.
+          </p>
+          <button onClick={reactivar} disabled={cargando === "reactivar"} className="boton-primario">
+            {cargando === "reactivar" ? "…" : "Reabrir oferta"}
+          </button>
+        </div>
       )}
 
       {estadoPublicacion === "expirada" && (
