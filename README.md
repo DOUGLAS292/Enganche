@@ -4,6 +4,10 @@ Marketplace de demanda para producción e instalación de sistemas de aluminio y
 
 Especificación completa del producto en **[`docs/SPEC.md`](docs/SPEC.md)**.
 
+> **Estado actual, servicios, variables, diagnóstico de fallas y pendientes:**
+> ver **[`docs/CONTEXTO.md`](docs/CONTEXTO.md)** (este README cuenta la historia
+> por fases hasta sept-2026 y no está al día en todo).
+
 ## Calidad: qué se revisa antes de cada cambio
 
 Cada pull request pasa por GitHub Actions (`.github/workflows/ci.yml`): lint, tipos, tests y build. Nada se fusiona con la luz roja.
