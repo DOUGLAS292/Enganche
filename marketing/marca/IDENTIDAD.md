@@ -1,6 +1,6 @@
 # Identidad de marca de Enganche
 
-Enganche es una marca y empresa independiente: **no es La Ventanería**. Su material (videos, imágenes, publicidad) no lleva logo, lema, contacto ni datos de La Ventanería.
+Enganche es una marca independiente. Su material (videos, imágenes, publicidad) no lleva logo, lema, contacto ni datos de ninguna otra empresa.
 
 ## Modelo oficial: Luci
 

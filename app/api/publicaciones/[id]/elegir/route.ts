@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
+import { enviarPushAUsuario } from "@/lib/push/enviar";
 import { query } from "@/lib/db";
 import { obtenerUsuarioIdDeSesion } from "@/lib/auth/session";
 
@@ -14,8 +15,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return NextResponse.json({ ok: false, error: "Falta el postulante." }, { status: 400 });
   }
 
-  const publicacion = await query<{ autor_id: string; estado: string }>(
-    "select autor_id, estado from publicaciones where id = $1",
+  const publicacion = await query<{ autor_id: string; estado: string; sistema_o_proyecto: string }>(
+    "select autor_id, estado, sistema_o_proyecto from publicaciones where id = $1",
     [id]
   );
   const fila = publicacion.rows[0];
@@ -48,6 +49,32 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   await query(
     "update postulaciones set estado = 'elegida', notificado = false where publicacion_id = $1 and postulante_id = $2",
     [id, postulanteId]
+  );
+
+  // A quienes tenían un chat abierto con el autor antes de elegir, se les
+  // avisa que la oferta ya tiene elegido (su chat se cierra).
+  const conChat = await query<{ postulante_id: string }>(
+    "select postulante_id from chats_previos where publicacion_id = $1 and postulante_id != $2",
+    [id, postulanteId]
+  );
+  after(async () => {
+    for (const c of conChat.rows) {
+      await enviarPushAUsuario(c.postulante_id, {
+        titulo: "La oferta ya tiene elegido",
+        cuerpo: `"${fila.sistema_o_proyecto}" ya eligió a otra persona. Gracias por postularte.`,
+        url: `/publicaciones/${id}`,
+        tag: `cerrada-${id}`,
+      });
+    }
+  });
+
+  after(() =>
+    enviarPushAUsuario(postulanteId, {
+      titulo: "¡Te eligieron! 🎉",
+      cuerpo: `Te eligieron para "${fila.sistema_o_proyecto}". Entra al chat para coordinar.`,
+      url: `/publicaciones/${id}`,
+      tag: `elegido-${id}`,
+    })
   );
 
   return NextResponse.json({ ok: true });

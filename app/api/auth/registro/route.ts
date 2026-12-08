@@ -1,7 +1,9 @@
-import { NextResponse } from "next/server";
+import { randomUUID } from "node:crypto";
+import { NextResponse, after } from "next/server";
 import { query } from "@/lib/db";
 import { crearSesion, limpiarTelefonoVerificado, obtenerTelefonoVerificado } from "@/lib/auth/session";
 import { normalizarCiudad } from "@/lib/constants/regiones";
+import { enviarEventoServidorMeta } from "@/lib/metaCapi";
 
 const TIPOS_USUARIO = ["empresa", "taller", "independiente"];
 const OFRECE = ["produccion", "instalacion", "ambos"];
@@ -50,16 +52,41 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: "Este celular ya tiene una cuenta." }, { status: 409 });
   }
 
-  const creado = await query<{ id: string }>(
-    `insert into usuarios
-       (celular, tipo_usuario, nombre_razon_social, documento, ciudad, ofrece, sistema_linea, anos_experiencia, verificado, terminos_aceptados_en)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, true, now())
-     returning id`,
-    [celular, tipoUsuario, nombre, documento, ciudad, ofrece, sistemaLinea, anosExperiencia]
-  );
+  let creado;
+  try {
+    creado = await query<{ id: string }>(
+      `insert into usuarios
+         (celular, tipo_usuario, nombre_razon_social, documento, ciudad, ofrece, sistema_linea, anos_experiencia, verificado, terminos_aceptados_en)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, true, now())
+       returning id`,
+      [celular, tipoUsuario, nombre, documento, ciudad, ofrece, sistemaLinea, anosExperiencia]
+    );
+  } catch (err) {
+    // Doble toque en "Crear cuenta": la segunda petición choca con la primera.
+    const codigo = err instanceof Error && "code" in err ? (err as { code?: string }).code : undefined;
+    if (codigo === "23505") {
+      return NextResponse.json({ ok: false, error: "Este celular ya tiene una cuenta. Entra con tu código." }, { status: 409 });
+    }
+    throw err;
+  }
 
   await crearSesion(creado.rows[0].id);
   await limpiarTelefonoVerificado();
 
-  return NextResponse.json({ ok: true });
+  // Registro para Meta también desde el servidor (API de conversiones). El
+  // navegador manda el mismo evento con este eventId y Meta lo cuenta una
+  // sola vez. Va después de responder, para no demorar el registro.
+  const eventIdMeta = randomUUID();
+  const usuarioId = creado.rows[0].id;
+  after(() =>
+    enviarEventoServidorMeta({
+      request,
+      evento: "CompleteRegistration",
+      eventId: eventIdMeta,
+      usuarioId,
+      datos: { content_name: tipoUsuario },
+    })
+  );
+
+  return NextResponse.json({ ok: true, eventIdMeta });
 }

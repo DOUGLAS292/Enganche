@@ -1,9 +1,13 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { MAX_NOTAS_ADICIONALES, validarNotaAdicional } from "@/lib/validation/notasAdicionales";
+import { useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { PROYECTOS_SUGERIDOS } from "@/lib/constants/proyectos";
+import { minimoPorM2, valorMinimo } from "@/lib/constants/precios";
+import { formatCOP } from "@/lib/format";
+import { ACCEPT_ADJUNTOS, MAXIMO_ADJUNTOS, formatoTamano, subirAdjunto, validarAdjunto } from "@/lib/adjuntosCliente";
 
 const TIPOS = [
   { valor: "instalacion", etiqueta: "Instalación" },
@@ -24,7 +28,7 @@ const LUGARES_FABRICACION = [
 type NivelSistema = keyof typeof PROYECTOS_SUGERIDOS;
 type EstadoUbicacion = "sin_pedir" | "pidiendo" | "lista" | "denegada";
 
-export default function PublicarForm() {
+export default function PublicarForm({ adjuntosActivos }: { adjuntosActivos: boolean }) {
   const router = useRouter();
   const [tipoTrabajo, setTipoTrabajo] = useState<string>("instalacion");
   const [nivelSistema, setNivelSistema] = useState<NivelSistema>("tradicional");
@@ -35,12 +39,32 @@ export default function PublicarForm() {
   const [valorOfertado, setValorOfertado] = useState("");
   const [fechaInicio, setFechaInicio] = useState("");
   const [fechaFin, setFechaFin] = useState("");
+  const [notas, setNotas] = useState("");
   const [ciudad, setCiudad] = useState("");
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [estadoUbicacion, setEstadoUbicacion] = useState<EstadoUbicacion>("sin_pedir");
   const [requiereSeguridad, setRequiereSeguridad] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [cargando, setCargando] = useState(false);
+  const [archivos, setArchivos] = useState<File[]>([]);
+  const [errorArchivos, setErrorArchivos] = useState<string | null>(null);
+  const [progreso, setProgreso] = useState<string | null>(null);
+  const inputArchivos = useRef<HTMLInputElement>(null);
+
+  function elegirArchivos(e: ChangeEvent<HTMLInputElement>) {
+    const nuevos = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    const errores: string[] = [];
+    const validos = nuevos.filter((f) => {
+      const err = validarAdjunto(f);
+      if (err) errores.push(err);
+      return !err;
+    });
+    const todos = [...archivos, ...validos];
+    if (todos.length > MAXIMO_ADJUNTOS) errores.push(`Máximo ${MAXIMO_ADJUNTOS} archivos por oferta.`);
+    setArchivos(todos.slice(0, MAXIMO_ADJUNTOS));
+    setErrorArchivos(errores.length ? errores.join(" ") : null);
+  }
 
   function pedirUbicacion() {
     if (!navigator.geolocation) {
@@ -58,9 +82,24 @@ export default function PublicarForm() {
     );
   }
 
+  const mtr2Num = Number(mtr2);
+  const minimo = minimoPorM2(tipoTrabajo, tipoTrabajo === "produccion" ? lugarFabricacion : null);
+  const valorMinimoOferta =
+    minimo && mtr2 !== "" && Number.isFinite(mtr2Num) && mtr2Num > 0 ? valorMinimo(mtr2Num, minimo) : null;
+  const valorBajo = valorMinimoOferta !== null && valorOfertado !== "" && Number(valorOfertado) < valorMinimoOferta;
+
   async function enviar(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    if (fechaInicio && fechaFin && fechaFin < fechaInicio) {
+      setError("La fecha de fin no puede ser antes de la fecha de inicio.");
+      return;
+    }
+    const notaValidada = validarNotaAdicional(notas);
+    if (!notaValidada.ok) {
+      setError(notaValidada.error);
+      return;
+    }
     setCargando(true);
     try {
       const res = await fetch("/api/publicaciones", {
@@ -75,6 +114,7 @@ export default function PublicarForm() {
           valorOfertado: Number(valorOfertado),
           fechaInicio: fechaInicio || undefined,
           fechaFin: fechaFin || undefined,
+          notasAdicionales: notas.trim() || undefined,
           ciudad,
           lat: coords?.lat,
           lng: coords?.lng,
@@ -87,12 +127,21 @@ export default function PublicarForm() {
         setError(data.error ?? "No se pudo publicar.");
         return;
       }
-      router.push(`/publicaciones/${data.id}`);
+      // La oferta ya quedó publicada; ahora se suben los archivos uno por uno.
+      // Si alguno falla, la oferta no se pierde: el autor lo ve avisado en el
+      // detalle y puede reintentarlo ahí mismo.
+      let fallo = false;
+      for (let i = 0; i < archivos.length; i++) {
+        setProgreso(`Subiendo archivo ${i + 1} de ${archivos.length}…`);
+        if (await subirAdjunto(data.id, archivos[i])) fallo = true;
+      }
+      router.push(`/publicaciones/${data.id}${fallo ? "?avisoAdjuntos=fallo" : ""}`);
       router.refresh();
     } catch {
       setError("Error de conexión. Intenta de nuevo.");
     } finally {
       setCargando(false);
+      setProgreso(null);
     }
   }
 
@@ -150,13 +199,14 @@ export default function PublicarForm() {
               placeholder="Ej: 3"
             />
           </Campo>
-          <Campo etiqueta="m² (opcional)">
+          <Campo etiqueta="m² (obligatorio)">
             <input
               type="number"
               min={0}
               step="0.1"
               value={mtr2}
               onChange={(e) => setMtr2(e.target.value)}
+              required
               className="input-vidrio"
               placeholder="Ej: 13,4"
             />
@@ -173,16 +223,39 @@ export default function PublicarForm() {
             required
             className="input-vidrio"
           />
+          {valorBajo && (
+            <p style={{ margin: "6px 0 0", fontSize: 13, color: "#b00020" }}>
+              Para {mtr2} m² {minimo?.descripcion}, el valor mínimo de referencia es {formatCOP(valorMinimoOferta ?? 0)}. Revisa los metros o el valor.
+            </p>
+          )}
         </Campo>
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
           <Campo etiqueta="Fecha de inicio (opcional)">
             <input type="date" value={fechaInicio} onChange={(e) => setFechaInicio(e.target.value)} className="input-vidrio" />
           </Campo>
-          <Campo etiqueta="Fecha de finalización (opcional)">
-            <input type="date" value={fechaFin} onChange={(e) => setFechaFin(e.target.value)} className="input-vidrio" />
+          <Campo etiqueta="Fecha de fin (opcional)">
+            <input type="date" value={fechaFin} min={fechaInicio || undefined} onChange={(e) => setFechaFin(e.target.value)} className="input-vidrio" />
           </Campo>
         </div>
+        <p style={{ margin: "6px 0 0", fontSize: 12, color: "var(--color-mist)" }}>
+          Escribe aquí las fechas en que verdaderamente se necesita hacer el trabajo: desde cuándo se puede empezar (inicio) y para cuándo debe estar terminado (fin). No es la fecha de publicación ni de cierre de la oferta.
+        </p>
+
+        <Campo etiqueta="Notas adicionales (opcional)">
+          <textarea
+            value={notas}
+            onChange={(e) => setNotas(e.target.value)}
+            maxLength={MAX_NOTAS_ADICIONALES}
+            rows={4}
+            className="input-vidrio"
+            style={{ resize: "vertical" }}
+            placeholder="Ej: Los vidrios ya están cortados y en la obra. Hay andamio. Pago 50% anticipo y 50% al entregar."
+          />
+          <p style={{ margin: "6px 0 0", fontSize: 12, color: "var(--color-mist)" }}>
+            Amplía la información de la oferta: material ya disponible, si se produce en planta, transporte, andamio, forma de pago. No pongas teléfonos, correos ni enlaces: para hablar usen el chat de Enganche. ({notas.length}/{MAX_NOTAS_ADICIONALES})
+          </p>
+        </Campo>
 
         <Campo etiqueta="Ciudad">
           <input value={ciudad} onChange={(e) => setCiudad(e.target.value)} required className="input-vidrio" placeholder="Ej: Cali" />
@@ -208,10 +281,55 @@ export default function PublicarForm() {
           Requiere seguridad / registro de acceso
         </label>
 
+        {adjuntosActivos && (
+          <Campo etiqueta="Planos, fotos o medidas (opcional)">
+            <input
+              ref={inputArchivos}
+              type="file"
+              accept={ACCEPT_ADJUNTOS}
+              multiple
+              onChange={elegirArchivos}
+              style={{ display: "none" }}
+            />
+            {archivos.map((f, i) => (
+              <div
+                key={`${f.name}-${i}`}
+                style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", marginBottom: 6, borderRadius: 10, border: "1px solid var(--color-borde)", background: "var(--color-superficie)", fontSize: 13 }}
+              >
+                <span aria-hidden>{f.type === "application/pdf" ? "📄" : "🖼️"}</span>
+                <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.name}</span>
+                <span style={{ color: "var(--color-mist)" }}>{formatoTamano(f.size)}</span>
+                <button
+                  type="button"
+                  aria-label={`Quitar ${f.name}`}
+                  onClick={() => setArchivos((a) => a.filter((_, j) => j !== i))}
+                  style={{ width: 32, height: 32, border: "none", background: "transparent", color: "#dc2626", fontSize: 18, cursor: "pointer" }}
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+            {archivos.length < MAXIMO_ADJUNTOS && (
+              <button
+                type="button"
+                onClick={() => inputArchivos.current?.click()}
+                className="boton-linea"
+                style={{ width: "100%", borderStyle: "dashed" }}
+              >
+                📎 Adjuntar PDF o foto
+              </button>
+            )}
+            <p style={{ margin: "6px 0 0", fontSize: 12, color: "var(--color-mist)" }}>
+              Hasta {MAXIMO_ADJUNTOS} archivos (PDF, JPG o PNG, máx. 10 MB c/u). Las fotos se reducen y se les quita la ubicación GPS. No incluyas nombres, teléfonos, cédulas ni direcciones del cliente.
+            </p>
+            {errorArchivos && <p style={{ margin: "6px 0 0", fontSize: 13, color: "#dc2626" }}>{errorArchivos}</p>}
+          </Campo>
+        )}
+
         {error && <p style={{ color: "#dc2626", fontSize: 14 }}>{error}</p>}
 
         <button type="submit" disabled={cargando} className="boton-primario" style={{ marginTop: 24 }}>
-          {cargando ? "Publicando…" : "Publicar oferta"}
+          {cargando ? (progreso ?? "Publicando…") : "Publicar oferta"}
         </button>
       </form>
     </main>

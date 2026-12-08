@@ -3,6 +3,7 @@ import { query } from "@/lib/db";
 import { obtenerUsuarioIdDeSesion } from "@/lib/auth/session";
 import { regionParaCiudad, normalizarCiudad } from "@/lib/constants/regiones";
 import { excedioLimite, registrarIntento } from "@/lib/rateLimit";
+import { validarCamposOferta } from "@/lib/validation/oferta";
 
 const TIPOS_TRABAJO = ["produccion", "instalacion"];
 const NIVELES_SISTEMA = ["tradicional", "superior", "especializada"];
@@ -103,41 +104,19 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const tipoTrabajo = String(body?.tipoTrabajo ?? "");
   const nivelSistema = String(body?.nivelSistema ?? "");
-  const sistemaOProyecto = String(body?.sistemaOProyecto ?? "").trim();
-  const cantidad = String(body?.cantidad ?? "").trim();
-  const valorOfertado = Number(body?.valorOfertado);
   const ciudad = normalizarCiudad(String(body?.ciudad ?? ""));
   const lat = body?.lat != null && Number.isFinite(Number(body.lat)) ? Number(body.lat) : null;
   const lng = body?.lng != null && Number.isFinite(Number(body.lng)) ? Number(body.lng) : null;
-  const fechaInicio = body?.fechaInicio ? String(body.fechaInicio) : null;
-  const fechaFin = body?.fechaFin ? String(body.fechaFin) : null;
-  const requiereSeguridad = Boolean(body?.requiereSeguridad);
-  const mtr2Raw = body?.mtr2 != null && body.mtr2 !== "" ? Number(body.mtr2) : null;
-  const mtr2 = mtr2Raw != null && Number.isFinite(mtr2Raw) && mtr2Raw > 0 ? mtr2Raw : null;
-  const LUGARES_FABRICACION = ["instalaciones_ofertante", "taller_postulante"];
-  const lugarFabricacionRaw = body?.lugarFabricacion ? String(body.lugarFabricacion) : null;
-  // Solo aplica a producción: en instalación el trabajo siempre es en la
-  // obra del cliente, no hay ambigüedad de dónde se fabrica.
-  const lugarFabricacion = tipoTrabajo === "produccion" ? lugarFabricacionRaw : null;
 
-  if (
-    !TIPOS_TRABAJO.includes(tipoTrabajo) ||
-    !NIVELES_SISTEMA.includes(nivelSistema) ||
-    !sistemaOProyecto ||
-    sistemaOProyecto.length > 200 ||
-    !Number.isInteger(Number(cantidad)) ||
-    Number(cantidad) <= 0 ||
-    !ciudad ||
-    !Number.isFinite(valorOfertado) ||
-    valorOfertado <= 0 ||
-    valorOfertado > 10_000_000_000 ||
-    (tipoTrabajo === "produccion" && !LUGARES_FABRICACION.includes(lugarFabricacionRaw ?? ""))
-  ) {
+  if (!TIPOS_TRABAJO.includes(tipoTrabajo) || !NIVELES_SISTEMA.includes(nivelSistema) || !ciudad) {
     return NextResponse.json({ ok: false, error: "Completa los campos obligatorios." }, { status: 400 });
   }
-  if (fechaInicio && fechaFin && fechaFin < fechaInicio) {
-    return NextResponse.json({ ok: false, error: "La fecha de finalización no puede ser antes de la de inicio." }, { status: 400 });
+  const validacion = validarCamposOferta(body, tipoTrabajo);
+  if (!validacion.ok) {
+    return NextResponse.json({ ok: false, error: validacion.error }, { status: 400 });
   }
+  const { sistemaOProyecto, cantidad, valorOfertado, mtr2, lugarFabricacion, fechaInicio, fechaFin, requiereSeguridad, notasAdicionales } =
+    validacion.datos;
 
   if (await excedioLimite("publicaciones", usuarioId, LIMITE_PUBLICACIONES, VENTANA_PUBLICACIONES_MS)) {
     return NextResponse.json(
@@ -162,6 +141,7 @@ export async function POST(request: Request) {
     requiereSeguridad,
     mtr2,
     lugarFabricacion,
+    notasAdicionales,
   ];
 
   let ubicacionExpr = "null";
@@ -174,8 +154,8 @@ export async function POST(request: Request) {
     `insert into publicaciones
        (autor_id, tipo_trabajo, nivel_sistema, sistema_o_proyecto, cantidad,
         valor_ofertado, ciudad, region, fecha_inicio, fecha_fin,
-        requiere_seguridad, mtr2, lugar_fabricacion, ubicacion, estado, creado_en)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, ${ubicacionExpr}, 'abierta', now())
+        requiere_seguridad, mtr2, lugar_fabricacion, notas_adicionales, ubicacion, estado, creado_en)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, ${ubicacionExpr}, 'abierta', now())
      returning id`,
     params
   );

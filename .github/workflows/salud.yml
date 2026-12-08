@@ -1,0 +1,21 @@
+name: Salud de producción
+
+# Revisa cada 30 minutos que el sitio y la base de datos respondan.
+# Si falla, GitHub avisa por correo a quien administra el repositorio.
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  salud:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Base de datos (/api/health)
+        run: curl --fail --silent --show-error --retry 3 --retry-delay 10 --max-time 20 https://enganchecolombia.com/api/health
+      - name: Pantalla de entrada (/entrar)
+        run: curl --fail --silent --show-error --retry 3 --retry-delay 10 --max-time 20 -o /dev/null https://enganchecolombia.com/entrar

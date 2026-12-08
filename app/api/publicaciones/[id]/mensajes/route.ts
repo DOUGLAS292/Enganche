@@ -1,30 +1,23 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
+import { enviarPushAUsuario } from "@/lib/push/enviar";
 import { query } from "@/lib/db";
 import { obtenerUsuarioIdDeSesion } from "@/lib/auth/session";
 import { excedioLimite, registrarIntento } from "@/lib/rateLimit";
+import { obtenerAccesoChat } from "@/lib/chat/acceso";
+import { ocultarContacto } from "@/lib/chat/ocultarContacto";
 
 const LIMITE_MENSAJES = 30;
 const VENTANA_MENSAJES_MS = 10 * 60 * 1000; // 10 minutos
 
-async function obtenerAcceso(id: string, usuarioId: string): Promise<{ autorId: string; ganadorId: string } | null> {
-  const result = await query<{ autor_id: string; ganador_id: string | null }>(
-    "select autor_id, ganador_id from publicaciones where id = $1",
-    [id]
-  );
-  const fila = result.rows[0];
-  if (!fila || !fila.ganador_id) return null;
-  if (usuarioId !== fila.autor_id && usuarioId !== fila.ganador_id) return null;
-  return { autorId: fila.autor_id, ganadorId: fila.ganador_id };
-}
-
-export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const usuarioId = await obtenerUsuarioIdDeSesion();
   if (!usuarioId) {
     return NextResponse.json({ ok: false, error: "No autenticado." }, { status: 401 });
   }
   const { id } = await params;
 
-  const acceso = await obtenerAcceso(id, usuarioId);
+  const con = new URL(request.url).searchParams.get("con");
+  const acceso = await obtenerAccesoChat(id, usuarioId, con);
   if (!acceso) {
     return NextResponse.json({ ok: false, error: "No autorizado." }, { status: 403 });
   }
@@ -32,26 +25,36 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   // El chat es personal entre el autor y el ganador ACTUAL — si la oferta
   // se reabrió y se eligió a alguien distinto antes, esos mensajes son de
   // otra persona y no deben verse aquí.
-  const result = await query(
+  const result = await query<{ contenido: string }>(
     `select m.id, m.emisor_id, m.contenido, m.creado_en, u.nombre_razon_social as emisor_nombre
      from mensajes m
      join usuarios u on u.id = m.emisor_id
      where m.publicacion_id = $1 and m.ganador_id = $2
      order by m.creado_en asc
      limit 200`,
-    [id, acceso.ganadorId]
+    [id, acceso.hiloId]
   );
+  // Los números de los usuarios no se ven nunca, tampoco en mensajes viejos.
+  const mensajes = result.rows.map((m) => ({ ...m, contenido: ocultarContacto(m.contenido).texto }));
 
   // Marca como leído hasta ahora: abrir el chat es lo que hace desaparecer
   // el aviso de "mensajes nuevos" en el resto de la app.
-  await query(
-    `insert into mensajes_leidos (usuario_id, publicacion_id, leido_hasta)
-     values ($1, $2, now())
-     on conflict (usuario_id, publicacion_id) do update set leido_hasta = now()`,
-    [usuarioId, id]
-  );
+  if (!acceso.previo) {
+    await query(
+      `insert into mensajes_leidos (usuario_id, publicacion_id, leido_hasta)
+       values ($1, $2, now())
+       on conflict (usuario_id, publicacion_id) do update set leido_hasta = now()`,
+      [usuarioId, id]
+    );
+  } else {
+    await query(
+      `update chats_previos set ${acceso.esAutor ? "autor_leido_hasta" : "postulante_leido_hasta"} = now()
+       where publicacion_id = $1 and postulante_id = $2`,
+      [id, acceso.hiloId]
+    );
+  }
 
-  return NextResponse.json({ ok: true, mensajes: result.rows });
+  return NextResponse.json({ ok: true, mensajes });
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -61,13 +64,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
   const { id } = await params;
 
-  const acceso = await obtenerAcceso(id, usuarioId);
+  const body = await request.json().catch(() => null);
+  const acceso = await obtenerAccesoChat(id, usuarioId, body?.con ? String(body.con) : null);
   if (!acceso) {
     return NextResponse.json({ ok: false, error: "No autorizado." }, { status: 403 });
   }
 
-  const body = await request.json().catch(() => null);
-  const contenido = String(body?.contenido ?? "").trim();
+  const original = String(body?.contenido ?? "").trim();
+  const { texto: contenido, ocultado } = ocultarContacto(original);
   if (!contenido) {
     return NextResponse.json({ ok: false, error: "Escribe un mensaje." }, { status: 400 });
   }
@@ -90,8 +94,27 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     id,
     usuarioId,
     contenido,
-    acceso.ganadorId,
+    acceso.hiloId,
   ]);
 
-  return NextResponse.json({ ok: true });
+  // Aviso a la otra persona del chat (nunca se incluye el texto del mensaje).
+  const destinatarioId = acceso.contraparteId;
+  if (acceso.previo) {
+    await query("update publicaciones set ultima_actividad_en = now(), aviso_expiracion_enviado = false where id = $1", [id]);
+  }
+  after(() =>
+    enviarPushAUsuario(destinatarioId, {
+      titulo: "Mensaje nuevo 💬",
+      cuerpo: "Tienes un mensaje nuevo en el chat de un trabajo.",
+      url: acceso.esAutor ? `/publicaciones/${id}/chat?con=${acceso.hiloId}` : `/publicaciones/${id}/chat`,
+      tag: `mensaje-${id}-${acceso.hiloId}`,
+    })
+  );
+
+  return NextResponse.json({
+    ok: true,
+    aviso: ocultado
+      ? "Ocultamos un número o dato de contacto. En Enganche los números no se comparten por el chat."
+      : undefined,
+  });
 }

@@ -4,6 +4,29 @@ Marketplace de demanda para producción e instalación de sistemas de aluminio y
 
 Especificación completa del producto en **[`docs/SPEC.md`](docs/SPEC.md)**.
 
+> **Estado actual, servicios, variables, diagnóstico de fallas y pendientes:**
+> ver **[`docs/CONTEXTO.md`](docs/CONTEXTO.md)** (este README cuenta la historia
+> por fases hasta sept-2026 y no está al día en todo).
+
+## Calidad: qué se revisa antes de cada cambio
+
+Cada pull request pasa por GitHub Actions (`.github/workflows/ci.yml`): lint, tipos, tests y build. Nada se fusiona con la luz roja.
+
+```bash
+npm run lint        # ESLint (Next 16 ya no trae `next lint`)
+npm run typecheck   # TypeScript estricto
+npm test            # tests de reglas críticas (lib/**/*.test.ts)
+npm run build
+```
+
+Los tests cubren las reglas que no pueden romperse: validación de ofertas (mínimos por m², fechas, notas), quién puede editar o reabrir una oferta (`lib/reglas/oferta.ts`), quién ve adjuntos y notas, bloqueo por comisión vencida, precio del Urgente por fecha, ocultar datos de contacto en el chat y normalización de celulares.
+
+`.github/workflows/salud.yml` revisa cada 30 minutos que producción (`/api/health` y `/entrar`) responda; si falla, GitHub avisa por correo.
+
+## Estado actual (resumen)
+
+Las Fases 0 a 5 de abajo siguen vigentes. Después se agregaron: login por **SMS (otp.com)** con WhatsApp como respaldo, chat privado con postulantes antes de elegir, adjuntos en ofertas, notas adicionales, editar y reabrir ofertas, Urgente de pago con Wompi y avisos push. El detalle vive en `docs/SPEC.md` y `docs/OPERACION.md`.
+
 ## Origen de este repo
 
 Este no es el primer intento: `DOUGLAS292/Backend_app` y `DOUGLAS292/frontend-conect`
@@ -203,7 +226,9 @@ db/migrations/       Migraciones SQL numeradas (tablas, índices, triggers)
 scripts/migrate.mjs  Runner de migraciones (sin dependencias de ORM)
 lib/db.ts            Pool de conexión a Postgres (pg)
 lib/auth/            OTP, sesión (JWT en cookie) y envío por WhatsApp
-lib/validation/       Normalización de celular colombiano
+lib/validation/       Validación de ofertas, notas y celular colombiano
+lib/reglas/           Reglas de permisos y estados de las ofertas (con tests)
+.github/workflows/    CI (lint, tipos, tests, build) y chequeo de salud
 lib/constants/        Listas de referencia para los formularios (Fase 2)
 app/entrar/           Paso 1-2 del login: celular → código
 app/registro/         Perfil, solo para celulares nuevos verificados

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 type Mensaje = {
   id: string;
@@ -37,18 +38,28 @@ export default function ChatClient({
   miId,
   nombreContraparte,
   idContraparte,
+  previo,
+  esAutor,
+  con,
 }: {
   publicacionId: string;
   titulo: string;
   miId: string;
   nombreContraparte: string;
   idContraparte: string;
+  previo: boolean;
+  esAutor: boolean;
+  con: string | null;
 }) {
+  const router = useRouter();
+  const sufijo = con ? `?con=${con}` : "";
+  const [eligiendo, setEligiendo] = useState(false);
   const [mensajes, setMensajes] = useState<Mensaje[]>([]);
   const [texto, setTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [obteniendoUbicacion, setObteniendoUbicacion] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
   const [borrandoId, setBorrandoId] = useState<string | null>(null);
   const finRef = useRef<HTMLDivElement>(null);
 
@@ -57,7 +68,7 @@ export default function ChatClient({
 
     async function cargar() {
       try {
-        const res = await fetch(`/api/publicaciones/${publicacionId}/mensajes`);
+        const res = await fetch(`/api/publicaciones/${publicacionId}/mensajes${sufijo}`);
         const data = await res.json();
         if (!cancelado && data.ok) setMensajes(data.mensajes);
       } catch {
@@ -71,7 +82,7 @@ export default function ChatClient({
       cancelado = true;
       clearInterval(intervalo);
     };
-  }, [publicacionId]);
+  }, [publicacionId, sufijo]);
 
   useEffect(() => {
     finRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -81,14 +92,15 @@ export default function ChatClient({
     const res = await fetch(`/api/publicaciones/${publicacionId}/mensajes`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ contenido }),
+      body: JSON.stringify({ contenido, con }),
     });
     const data = await res.json();
     if (!data.ok) {
       setError(data.error ?? "No se pudo enviar el mensaje.");
       return false;
     }
-    const refrescado = await fetch(`/api/publicaciones/${publicacionId}/mensajes`);
+    if (data.aviso) setAviso(data.aviso);
+    const refrescado = await fetch(`/api/publicaciones/${publicacionId}/mensajes${sufijo}`);
     const datosRefrescados = await refrescado.json();
     if (datosRefrescados.ok) setMensajes(datosRefrescados.mensajes);
     return true;
@@ -109,6 +121,30 @@ export default function ChatClient({
       setError("Error de conexión.");
     } finally {
       setBorrandoId(null);
+    }
+  }
+
+  async function elegirDesdeChat() {
+    if (!con || !confirm(`¿Elegir a ${nombreContraparte} para este trabajo? La oferta saldrá del feed.`)) return;
+    setError(null);
+    setEligiendo(true);
+    try {
+      const res = await fetch(`/api/publicaciones/${publicacionId}/elegir`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ postulanteId: con }),
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        setError(data.error ?? "No se pudo elegir.");
+        return;
+      }
+      router.replace(`/publicaciones/${publicacionId}/chat`);
+      router.refresh();
+    } catch {
+      setError("Error de conexión.");
+    } finally {
+      setEligiendo(false);
     }
   }
 
@@ -171,6 +207,19 @@ export default function ChatClient({
         </p>
       </div>
 
+      {previo && (
+        <div style={{ margin: "10px 0 0", padding: "10px 12px", borderRadius: 10, background: "rgba(255,207,125,.16)", border: "1px solid var(--color-acento-claro)", fontSize: 12 }}>
+          {esAutor
+            ? "Estás hablando antes de elegir. Los teléfonos y enlaces de contacto se ocultan siempre. Para tener garantía y calificación, el trato debe cerrarse aquí: elige a la persona cuando estés listo."
+            : "Quien publicó quiere conocerte antes de elegir. Los teléfonos y enlaces de contacto se ocultan siempre. Para tener garantía y calificación, el trato debe cerrarse en Enganche."}
+        </div>
+      )}
+      {!previo && (
+        <p style={{ margin: "8px 0 0", fontSize: 11, color: "var(--color-mist)" }}>
+          Los teléfonos y enlaces de contacto se ocultan en el chat.
+        </p>
+      )}
+
       <div style={{ flex: 1, overflowY: "auto", padding: "12px 0", display: "flex", flexDirection: "column", gap: 8 }}>
         {mensajes.length === 0 && (
           <p style={{ color: "var(--color-mist)", fontSize: 13, textAlign: "center", marginTop: 20 }}>
@@ -220,6 +269,12 @@ export default function ChatClient({
       </div>
 
       {error && <p style={{ color: "#dc2626", fontSize: 12, margin: "0 0 6px" }}>{error}</p>}
+      {aviso && <p style={{ color: "var(--color-acento-claro)", fontSize: 12, margin: "0 0 6px" }}>{aviso}</p>}
+      {previo && esAutor && con && (
+        <button type="button" onClick={elegirDesdeChat} disabled={eligiendo} className="boton-linea" style={{ marginBottom: 8, borderColor: "#15803d", color: "#15803d" }}>
+          {eligiendo ? "…" : `Elegir a ${nombreContraparte}`}
+        </button>
+      )}
 
       <form onSubmit={enviar} style={{ display: "flex", gap: 8, padding: "12px 0", borderTop: "1px solid var(--color-borde)" }}>
         <button

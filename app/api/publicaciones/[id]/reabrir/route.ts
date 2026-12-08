@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { obtenerUsuarioIdDeSesion } from "@/lib/auth/session";
+import { esAutor, puedeReabrirOferta } from "@/lib/reglas/oferta";
 
 export async function POST(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const usuarioId = await obtenerUsuarioIdDeSesion();
@@ -14,10 +15,10 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
     [id]
   );
   const fila = publicacion.rows[0];
-  if (!fila || fila.autor_id !== usuarioId) {
+  if (!fila || !esAutor(fila, usuarioId)) {
     return NextResponse.json({ ok: false, error: "No autorizado." }, { status: 403 });
   }
-  if (fila.estado !== "en_proceso") {
+  if (!puedeReabrirOferta(fila, usuarioId)) {
     return NextResponse.json({ ok: false, error: "Solo puedes reabrir una oferta en proceso." }, { status: 400 });
   }
 

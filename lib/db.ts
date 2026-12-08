@@ -1,7 +1,6 @@
 import { Pool, type QueryResultRow } from "pg";
 
 declare global {
-  // eslint-disable-next-line no-var
   var _enganchePool: Pool | undefined;
 }
 
@@ -46,4 +45,20 @@ export function query<T extends QueryResultRow = QueryResultRow>(
   params?: unknown[]
 ) {
   return getPool().query<T>(text, params);
+}
+
+// Varias consultas en una sola transacción: o se guardan todas o ninguna.
+export async function conTransaccion<T>(fn: (q: <R extends QueryResultRow = QueryResultRow>(text: string, params?: unknown[]) => Promise<{ rows: R[] }>) => Promise<T>): Promise<T> {
+  const client = await getPool().connect();
+  try {
+    await client.query("begin");
+    const resultado = await fn((text, params) => client.query(text, params));
+    await client.query("commit");
+    return resultado;
+  } catch (err) {
+    await client.query("rollback").catch(() => undefined);
+    throw err;
+  } finally {
+    client.release();
+  }
 }

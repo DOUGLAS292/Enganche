@@ -1,4 +1,6 @@
+import { comisionBloqueaCuenta } from "@/lib/pagos/bloqueo";
 import Link from "next/link";
+import AvisoAdmin from "./AvisoAdmin";
 import type { CSSProperties } from "react";
 import { obtenerUsuarioIdDeSesion } from "@/lib/auth/session";
 import { query } from "@/lib/db";
@@ -7,6 +9,7 @@ import HealthCheck from "./HealthCheck";
 import CerrarSesionBoton from "./CerrarSesionBoton";
 import Landing from "./Landing";
 import InstalarApp from "./InstalarApp";
+import ActivarAvisos from "./ActivarAvisos";
 
 export default async function Home() {
   const usuarioId = await obtenerUsuarioIdDeSesion();
@@ -16,6 +19,7 @@ export default async function Home() {
   let mensajesNuevosGanador = 0;
   let postulacionesSinVer = 0;
   let ofertasNuevasCerca = 0;
+  let avisosAdmin: { id: string; mensaje: string }[] = [];
   let deudaComision: { publicacionId: string; sistemaOProyecto: string; total: number; cantidad: number; bloqueado: boolean } | null = null;
 
   if (usuarioId) {
@@ -24,6 +28,12 @@ export default async function Home() {
       [usuarioId]
     );
     usuario = result.rows[0] ?? null;
+    avisosAdmin = (
+      await query<{ id: string; mensaje: string }>(
+        `select id, mensaje from avisos_usuario where usuario_id = $1 and leido_en is null order by creado_en limit 3`,
+        [usuarioId]
+      )
+    ).rows;
 
     const [pendientes, mensajesAutor, mensajesGanador, sinVer, comisionesDeuda, ofertasCerca] = await Promise.all([
       query<{ total: string }>(
@@ -39,7 +49,14 @@ export default async function Home() {
          join publicaciones p on p.id = m.publicacion_id
          left join mensajes_leidos ml on ml.usuario_id = $1 and ml.publicacion_id = p.id
          where p.autor_id = $1 and p.ganador_id is not null and m.ganador_id = p.ganador_id
-           and m.emisor_id != $1 and m.creado_en > coalesce(ml.leido_hasta, '-infinity')`,
+           and m.emisor_id != $1 and m.creado_en > coalesce(ml.leido_hasta, '-infinity')
+         union all
+         select count(*) as total
+         from chats_previos cp
+         join publicaciones p on p.id = cp.publicacion_id
+         join mensajes m on m.publicacion_id = cp.publicacion_id and m.ganador_id = cp.postulante_id
+         where p.autor_id = $1 and p.estado = 'abierta' and m.emisor_id != $1
+           and m.creado_en > coalesce(cp.autor_leido_hasta, '-infinity')`,
         [usuarioId]
       ),
       query<{ total: string }>(
@@ -48,7 +65,15 @@ export default async function Home() {
          join publicaciones p on p.id = m.publicacion_id
          left join mensajes_leidos ml on ml.usuario_id = $1 and ml.publicacion_id = p.id
          where p.ganador_id = $1 and m.ganador_id = p.ganador_id
-           and m.emisor_id != $1 and m.creado_en > coalesce(ml.leido_hasta, '-infinity')`,
+           and m.emisor_id != $1 and m.creado_en > coalesce(ml.leido_hasta, '-infinity')
+         union all
+         select count(*) as total
+         from chats_previos cp
+         join publicaciones p on p.id = cp.publicacion_id
+         join postulaciones po on po.publicacion_id = cp.publicacion_id and po.postulante_id = cp.postulante_id
+         join mensajes m on m.publicacion_id = cp.publicacion_id and m.ganador_id = cp.postulante_id
+         where cp.postulante_id = $1 and p.estado = 'abierta' and po.estado = 'pendiente' and m.emisor_id != $1
+           and m.creado_en > coalesce(cp.postulante_leido_hasta, '-infinity')`,
         [usuarioId]
       ),
       query<{ total: string }>(
@@ -66,7 +91,7 @@ export default async function Home() {
       // Ofertas nuevas que le calzan (por lo que ofrece y por cercanía —
       // misma ciudad o dentro de 15km) desde la última vez que abrió el
       // feed. Es el aviso "gratis" para toda oferta nueva — "Urgente"
-      // sigue siendo la única que además manda WhatsApp de inmediato.
+      // sigue siendo la única que además manda un aviso inmediato al celular.
       query<{ total: string }>(
         `select count(*) as total
          from publicaciones p
@@ -83,16 +108,14 @@ export default async function Home() {
       ),
     ]);
     postulantesPorRevisar = Number(pendientes.rows[0]?.total ?? 0);
-    mensajesNuevosAutor = Number(mensajesAutor.rows[0]?.total ?? 0);
-    mensajesNuevosGanador = Number(mensajesGanador.rows[0]?.total ?? 0);
+    mensajesNuevosAutor = mensajesAutor.rows.reduce((acc, f) => acc + Number(f.total), 0);
+    mensajesNuevosGanador = mensajesGanador.rows.reduce((acc, f) => acc + Number(f.total), 0);
     postulacionesSinVer = Number(sinVer.rows[0]?.total ?? 0);
     ofertasNuevasCerca = Number(ofertasCerca.rows[0]?.total ?? 0);
 
     if (comisionesDeuda.rows.length > 0) {
       const total = comisionesDeuda.rows.reduce((acc, c) => acc + Number(c.valor_comision), 0);
-      const bloqueado = comisionesDeuda.rows.some(
-        (c) => c.estado === "rechazada" || Date.now() - new Date(c.creado_en).getTime() >= 7 * 24 * 60 * 60 * 1000
-      );
+      const bloqueado = comisionesDeuda.rows.some((c) => comisionBloqueaCuenta(c.estado, c.creado_en));
       const primera = comisionesDeuda.rows[0];
       deudaComision = {
         publicacionId: primera.publicacion_id,
@@ -123,6 +146,9 @@ export default async function Home() {
 
       {usuario ? (
         <>
+          {avisosAdmin.map((a) => (
+            <AvisoAdmin key={a.id} id={a.id} mensaje={a.mensaje} />
+          ))}
           {deudaComision && (
             <Link
               href={`/publicaciones/${deudaComision.publicacionId}`}
@@ -159,6 +185,10 @@ export default async function Home() {
 
           <div style={{ marginTop: 16 }}>
             <InstalarApp />
+          </div>
+
+          <div style={{ marginTop: 12 }}>
+            <ActivarAvisos />
           </div>
 
           <div style={{ marginTop: 18, display: "flex", flexDirection: "column", gap: 12 }}>
