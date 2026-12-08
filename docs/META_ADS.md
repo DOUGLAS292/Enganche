@@ -105,3 +105,11 @@ vidrio en **todo Colombia**. Lanzamiento nacional (ver `docs/SPEC.md`).
    `https://www.enganchecolombia.com`.
 3. 30 nov 2026: comparar registros diarios (Supabase) con clics de Meta.
 4. Al cierre (6 dic): decidir si se repite la campaña por máximo 15 días.
+
+## Eventos de activación (PR en borrador, dic 2026)
+
+Además de `CompleteRegistration`, el servidor manda a Meta (API de conversiones,
+sin datos personales) `OfertaPublicada` al crear una oferta y `SubmitApplication`
+al postularse. Sirven para optimizar anuncios por **activación** y no solo por
+registro. Probarlos en Events Manager → Probar eventos con `META_CAPI_TEST_CODE`
+antes de usarlos como objetivo de una campaña.

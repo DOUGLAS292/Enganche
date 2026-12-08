@@ -4,12 +4,14 @@ import { query } from "@/lib/db";
 import { obtenerUsuarioIdDeSesion } from "@/lib/auth/session";
 import { formatCOP } from "@/lib/format";
 import { excedioLimite, registrarIntento } from "@/lib/rateLimit";
+import { enviarEventoServidorMeta } from "@/lib/metaCapi";
+import { randomUUID } from "node:crypto";
 
 const DIAS_GRACIA_COMISION = 7;
 const LIMITE_POSTULACIONES = 30;
 const VENTANA_POSTULACIONES_MS = 60 * 60 * 1000; // 1 hora
 
-export async function POST(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const usuarioId = await obtenerUsuarioIdDeSesion();
   if (!usuarioId) {
     return NextResponse.json({ ok: false, error: "No autenticado." }, { status: 401 });
@@ -105,6 +107,16 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
       cuerpo: `Alguien se postuló a "${fila.sistema_o_proyecto}". Revisa quién es y elige.`,
       url: `/publicaciones/${id}`,
       tag: `postulacion-${id}`,
+    })
+  );
+
+  // Medición para Meta (solo servidor, sin datos personales).
+  after(() =>
+    enviarEventoServidorMeta({
+      request,
+      evento: "SubmitApplication",
+      eventId: randomUUID(),
+      usuarioId,
     })
   );
 

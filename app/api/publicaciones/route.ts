@@ -1,9 +1,11 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { query } from "@/lib/db";
 import { obtenerUsuarioIdDeSesion } from "@/lib/auth/session";
 import { regionParaCiudad, normalizarCiudad } from "@/lib/constants/regiones";
 import { excedioLimite, registrarIntento } from "@/lib/rateLimit";
 import { validarCamposOferta } from "@/lib/validation/oferta";
+import { enviarEventoServidorMeta } from "@/lib/metaCapi";
+import { randomUUID } from "node:crypto";
 
 const TIPOS_TRABAJO = ["produccion", "instalacion"];
 const NIVELES_SISTEMA = ["tradicional", "superior", "especializada"];
@@ -160,6 +162,18 @@ export async function POST(request: Request) {
     params
   );
   await registrarIntento("publicaciones", usuarioId);
+
+  // Medición para Meta (solo servidor, sin datos personales): así los anuncios
+  // pueden optimizarse por ofertas publicadas y no solo por registros.
+  after(() =>
+    enviarEventoServidorMeta({
+      request,
+      evento: "OfertaPublicada",
+      eventId: randomUUID(),
+      usuarioId,
+      datos: { content_name: tipoTrabajo },
+    })
+  );
 
   return NextResponse.json({ ok: true, id: creado.rows[0].id });
 }
