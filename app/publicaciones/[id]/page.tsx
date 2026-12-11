@@ -257,7 +257,7 @@ export default async function PublicacionDetalle({
         <p style={{ margin: "0 0 4px", fontSize: 12, color: "var(--color-mist)" }}>
           Son las fechas en que verdaderamente se necesita hacer el trabajo, no la fecha de publicación ni de cierre de la oferta.
         </p>
-        <Fila etiqueta="Requiere seguridad" valor={publicacion.requiere_seguridad ? "Sí" : "No"} />
+        <Fila etiqueta="Requiere seguridad social" valor={publicacion.requiere_seguridad ? "Sí" : "No"} />
         <Fila etiqueta="Publicada" valor={formatFecha(publicacion.creado_en)} />
       </div>
 
@@ -385,7 +385,7 @@ const ETIQUETA_CAMPO: Record<string, string> = {
   fecha_inicio: "Fecha de inicio",
   fecha_fin: "Fecha de fin",
   lugar_fabricacion: "Dónde se fabrica",
-  requiere_seguridad: "Requiere seguridad",
+  requiere_seguridad: "Requiere seguridad social",
   notas_adicionales: "Notas adicionales",
 };
 

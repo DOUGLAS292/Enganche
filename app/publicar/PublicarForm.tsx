@@ -278,7 +278,7 @@ export default function PublicarForm({ adjuntosActivos }: { adjuntosActivos: boo
 
         <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 20, fontSize: 14 }}>
           <input type="checkbox" checked={requiereSeguridad} onChange={(e) => setRequiereSeguridad(e.target.checked)} />
-          Requiere seguridad / registro de acceso
+          Requiere seguridad social al día (ARL / EPS)
         </label>
 
         {adjuntosActivos && (

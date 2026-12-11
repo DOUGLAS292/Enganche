@@ -170,7 +170,7 @@ export default function EditarOfertaForm({ oferta }: { oferta: OfertaEditable })
 
         <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 20, fontSize: 14 }}>
           <input type="checkbox" checked={seguridad} onChange={(e) => setSeguridad(e.target.checked)} />
-          Requiere seguridad / registro de acceso
+          Requiere seguridad social al día (ARL / EPS)
         </label>
 
         {error && <p style={{ color: "#dc2626", fontSize: 14 }}>{error}</p>}
