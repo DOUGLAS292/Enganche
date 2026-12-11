@@ -6,6 +6,7 @@
 // servidor — nunca debe tumbar el cron por esto, por eso no relanza el
 // error si falla el envío real.
 import { enviarPushACelular } from "@/lib/push/enviar";
+import { textoAvisoCalificacion } from "@/lib/reglas/avisosCierre";
 
 const GRAPH_VERSION = "v21.0";
 
@@ -205,4 +206,41 @@ export async function enviarAvisoComisionRechazada(
     [sistemaOProyecto, valorComision],
     `Aviso de comisión rechazada (WhatsApp no configurado) para ${celular}: el pago de ${valorComision} por "${sistemaOProyecto}" no fue confirmado.`
   );
+}
+
+// Avisos del cierre y la calificación: solo push (no hay plantilla de WhatsApp
+// para esto). Un aviso fallido nunca debe tumbar la acción que lo originó.
+export async function enviarAvisoTrabajoCompletado(
+  celular: string,
+  sistemaOProyecto: string,
+  publicacionId: string
+): Promise<void> {
+  try {
+    await enviarPushACelular(celular, {
+      titulo: "Trabajo cerrado: califícalo",
+      cuerpo: `"${sistemaOProyecto}" fue marcado como completado. Entra y califica cómo te fue.`,
+      url: `/publicaciones/${publicacionId}`,
+      tag: `completado-${publicacionId}`,
+    });
+  } catch (err) {
+    console.error("[Enganche] No se pudo enviar el aviso de trabajo completado:", err);
+  }
+}
+
+export async function enviarAvisoCalificacionRecibida(
+  celular: string,
+  sistemaOProyecto: string,
+  publicacionId: string,
+  estrellas: number,
+  yaCalificoDeVuelta: boolean
+): Promise<void> {
+  try {
+    await enviarPushACelular(celular, {
+      ...textoAvisoCalificacion(estrellas, sistemaOProyecto, yaCalificoDeVuelta),
+      url: `/publicaciones/${publicacionId}`,
+      tag: `calificacion-${publicacionId}`,
+    });
+  } catch (err) {
+    console.error("[Enganche] No se pudo enviar el aviso de calificación recibida:", err);
+  }
 }

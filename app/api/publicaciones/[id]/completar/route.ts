@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { obtenerUsuarioIdDeSesion } from "@/lib/auth/session";
-import { enviarAvisoComisionPendiente } from "@/lib/whatsapp/notificaciones";
+import { enviarAvisoComisionPendiente, enviarAvisoTrabajoCompletado } from "@/lib/whatsapp/notificaciones";
 import { formatCOP } from "@/lib/format";
 import { crearLinkDePago } from "@/lib/wompi";
+import { debeAvisarCierreSinComision } from "@/lib/reglas/avisosCierre";
 
 const PORCENTAJE_COMISION = 0.03;
 const DIAS_PERIODO_GRATIS_USUARIO = 30;
@@ -83,6 +84,15 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
     const ganadorInfo = info.rows[0];
     if (ganadorInfo) {
       await enviarAvisoComisionPendiente(ganadorInfo.celular, fila.sistema_o_proyecto, formatCOP(valorComision));
+    }
+  }
+
+  // Avisar al ganador del cierre SIEMPRE (incluso con comisión $0, en su mes
+  // gratis) para que vuelva a calificar. Si hubo comisión, ya recibió su aviso.
+  if (debeAvisarCierreSinComision(Boolean(comisionCreada.rows[0]), valorComision)) {
+    const info = await query<{ celular: string }>("select celular from usuarios where id = $1", [fila.ganador_id]);
+    if (info.rows[0]) {
+      await enviarAvisoTrabajoCompletado(info.rows[0].celular, fila.sistema_o_proyecto, id);
     }
   }
 

@@ -40,6 +40,12 @@ comisión o Urgente) y el webhook `/api/webhooks/wompi` los confirma solo. Sin
 Wompi queda el flujo manual: el usuario marca "pagada" y el admin confirma en
 `/admin`.
 
+### Regla de cierre y calificación (Douglas, 11-dic-2026; vale para todos)
+
+- Al cerrar un trabajo el ejecutor recibe aviso push **siempre**, también con comisión $0 (mes de bienvenida). Con comisión > 0 recibe el de "Comisión pendiente".
+- Al calificar, quien recibe la calificación (autor o ejecutor) recibe aviso push, y si aún no calificó se le invita a hacerlo.
+- Con comisión $0 la pantalla dice "Sin comisión: no debes pagar nada", nunca "Pendiente de pago". Código: `lib/reglas/avisosCierre.ts`, `lib/reglas/comision.ts` (con tests).
+
 ## 2. Arquitectura
 
 - **Next.js 16** (App Router, React 19, TypeScript). Ojo: Next 16 cambió
