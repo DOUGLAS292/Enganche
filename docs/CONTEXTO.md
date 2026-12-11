@@ -35,6 +35,8 @@ por chat y, al terminar, se califican.
 | Urgente | Impulso pagado de la oferta: **$12.000 hasta el 22-ene-2027 (Douglas lo extendió un mes el 5-dic), luego $20.000 automáticamente** | `lib/pagos/precioUrgente.ts` |
 | Mínimos por m² | Instalación 15.000; producción en planta del ofertante 12.000; en taller del postulante 15.000. m² obligatorio | `lib/constants/precios.ts` |
 
+> Texto de marca (decisión de Douglas, 11-dic-2026): no se usa la palabra «regateo». En el formulario de publicar y en los videos se dice «Pon un valor justo, acorde al mercado. Enganche protege un mínimo por metro cuadrado». La web de inicio aún dice «Sin regateo» (pendiente de su visto bueno).
+
 Los pagos van por **links de pago de Wompi** (un link de un solo uso por
 comisión o Urgente) y el webhook `/api/webhooks/wompi` los confirma solo. Sin
 Wompi queda el flujo manual: el usuario marca "pagada" y el admin confirma en
