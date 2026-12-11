@@ -10,7 +10,7 @@ export default function TerminosPage() {
       </Link>
 
       <h1 className="titular" style={{ fontSize: 26, marginTop: 14, fontWeight: 700 }}>Términos y condiciones</h1>
-      <p style={{ color: "var(--color-mist)", fontSize: 13 }}>Última actualización: 16 de septiembre de 2026 · Versión piloto</p>
+      <p style={{ color: "var(--color-mist)", fontSize: 13 }}>Última actualización: diciembre de 2026 · Versión piloto</p>
 
       <div style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: 18, fontSize: 13, color: "var(--color-texto-tenue)", lineHeight: 1.6 }}>
         <Clausula titulo="1. Qué es Enganche">
@@ -80,14 +80,31 @@ export default function TerminosPage() {
           .
         </Clausula>
 
-        <Clausula titulo="9. Cambios a estos términos">
+        <Clausula titulo="9. Avisos por WhatsApp">
+          Al registrarte autorizas a Enganche a enviarte por WhatsApp, al celular de tu cuenta, los códigos de
+          ingreso y avisos de servicio sobre tu actividad: postulaciones a tus ofertas, postulantes esperando,
+          cuando te eligen, mensajes nuevos en el chat, ofertas por vencer, ofertas urgentes y comisiones
+          pendientes o no confirmadas. No enviamos publicidad por este medio. Puedes apagar estos avisos en
+          cualquier momento desde tu perfil (interruptor &quot;Avisos por WhatsApp&quot;) o escribiendo a{" "}
+          <a href="mailto:Enganche.App.Contacto@gmail.com" style={{ color: "var(--color-azul-suave)" }}>
+            Enganche.App.Contacto@gmail.com
+          </a>
+          ; el detalle está en la{" "}
+          <Link href="/privacidad" style={{ color: "var(--color-azul-suave)" }}>
+            política de privacidad
+          </Link>
+          .
+        </Clausula>
+
+        <Clausula titulo="10. Cambios a estos términos">
           Como este es un producto en fase piloto, estos términos pueden ajustarse a medida que
           la plataforma crece. Si hay cambios importantes, se avisará dentro de la aplicación.
         </Clausula>
 
-        <Clausula titulo="10. Aceptación">
+        <Clausula titulo="11. Aceptación">
           Al marcar la casilla de aceptación durante el registro, confirmas que leíste y aceptas
-          estos términos y condiciones para poder usar Enganche.
+          estos términos y condiciones, incluida la autorización de avisos por WhatsApp de la cláusula 9,
+          para poder usar Enganche.
         </Clausula>
       </div>
 

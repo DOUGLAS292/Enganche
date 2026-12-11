@@ -27,4 +27,4 @@
 - Si Meta pasa una plantilla a MARKETING, deja de enviarse sola. Si Meta responde que está pausada o no existe, se deja de intentar 1 hora.
 - Nada de esto puede tumbar una acción del usuario ni el cron: cualquier falla queda en los logs de Vercel con "[Enganche]".
 - Orden para encender: 1) aplicar `db/migrations/0044_whatsapp_envios.sql` en Supabase; 2) en Vercel poner `WHATSAPP_BUSINESS_ACCOUNT_ID` y la variable de cada plantilla aprobada; 3) volver a desplegar.
-- Pendiente: pantalla para que cada persona apague los avisos por WhatsApp (hoy solo desde la base). La plantilla de autenticación (código de ingreso) no se pudo crear con el límite actual de mensajes; el ingreso sigue por otp.com.
+- Cada persona apaga o enciende sus avisos por WhatsApp con el interruptor "Avisos por WhatsApp" de su perfil (`POST /api/perfil/avisos-whatsapp`). La autorización está en el registro, en la cláusula 4 de Privacidad y en la 9 de Términos; si se agrega un aviso nuevo, actualizar esas tres listas. La plantilla de autenticación (código de ingreso) no se pudo crear con el límite actual de mensajes; el ingreso sigue por otp.com.
