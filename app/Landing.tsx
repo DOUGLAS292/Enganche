@@ -9,7 +9,7 @@ import RevelarAlBajar from "./RevelarAlBajar";
 // Página de presentación para quien todavía no ha iniciado sesión.
 // Todo el contenido refleja las reglas reales de la plataforma
 // (comisión 3% solo al ejecutor, 30 días sin comisión desde el primer
-// trabajo completado, precio fijo sin regateo, Urgente con aviso inmediato
+// trabajo completado, valor justo con mínimo por m², Urgente con aviso inmediato
 // al celular a ejecutores a 10 km que activaron los avisos). Si una regla
 // cambia en el código, actualizar aquí.
 
@@ -34,7 +34,7 @@ const VALORES = [
   { ico: "🤝", t: "Palabra que se cumple", d: "Lo acordado queda escrito en el chat, de lado y lado." },
   { ico: "⭐", t: "Respeto entre colegas", d: "Calificaciones honestas después de cada trabajo." },
   { ico: "🛠️", t: "Trabajo bien hecho", d: "30 días de garantía y una reputación que todos ven." },
-  { ico: "💪", t: "El oficio se valora", d: "Quien publica pone el valor y se postula quien lo acepta. Sin regateo." },
+  { ico: "💪", t: "El oficio se valora", d: "Quien publica pone un valor justo, acorde al mercado, y se postula quien lo acepta." },
 ];
 
 // Red del gremio: Enganche al centro y los oficios alrededor, unidos por
@@ -255,14 +255,14 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* ---------- PRECIO FIJO + NIVELES ---------- */}
+      {/* ---------- VALOR JUSTO + NIVELES ---------- */}
       <section className="landing__seccion">
         <div className="landing__precio" data-revelar>
           <div>
-            <span className="landing__kicker">SIN REGATEO</span>
+            <span className="landing__kicker">VALOR JUSTO</span>
             <h2 className="landing__h2 landing__h2--claro">Tú pones el precio.</h2>
             <p className="landing__p landing__p--claro">
-              Quien publica define el valor. Los postulantes lo aceptan o no: nadie compite bajando precios.
+              Quien publica define un valor justo, acorde al mercado, y Enganche protege un mínimo por metro cuadrado. Los postulantes lo aceptan o no: nadie compite bajando precios.
             </p>
           </div>
           <div className="landing__niveles">
