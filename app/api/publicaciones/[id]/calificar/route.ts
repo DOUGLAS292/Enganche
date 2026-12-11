@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { obtenerUsuarioIdDeSesion } from "@/lib/auth/session";
+import { enviarAvisoCalificacionRecibida } from "@/lib/whatsapp/notificaciones";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const usuarioId = await obtenerUsuarioIdDeSesion();
@@ -9,8 +10,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
   const { id } = await params;
 
-  const publicacion = await query<{ autor_id: string; ganador_id: string | null; estado: string }>(
-    "select autor_id, ganador_id, estado from publicaciones where id = $1",
+  const publicacion = await query<{ autor_id: string; ganador_id: string | null; estado: string; sistema_o_proyecto: string }>(
+    "select autor_id, ganador_id, estado, sistema_o_proyecto from publicaciones where id = $1",
     [id]
   );
   const fila = publicacion.rows[0];
@@ -50,6 +51,22 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       return NextResponse.json({ ok: false, error: "Ya calificaste este trabajo." }, { status: 409 });
     }
     throw err;
+  }
+
+  // Avisar a quien recibió la calificación (push). No bloquea la respuesta si falla.
+  const devuelta = await query<{ existe: number }>(
+    "select 1 as existe from calificaciones where publicacion_id = $1 and calificador_id = $2",
+    [id, calificadoId]
+  ).catch(() => null);
+  const info = await query<{ celular: string }>("select celular from usuarios where id = $1", [calificadoId]).catch(() => null);
+  if (info?.rows[0]) {
+    await enviarAvisoCalificacionRecibida(
+      info.rows[0].celular,
+      fila.sistema_o_proyecto,
+      id,
+      estrellas,
+      Boolean(devuelta?.rows[0])
+    );
   }
 
   return NextResponse.json({ ok: true });
