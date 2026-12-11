@@ -19,3 +19,12 @@
 - Los números de celular, correos y enlaces de WhatsApp/Telegram/Instagram/Facebook se ocultan SIEMPRE en el chat (antes y después de elegir, y también en mensajes viejos al leerlos): `lib/chat/ocultarContacto.ts`. El enlace de Google Maps de ubicación sí se permite.
 - Tabla `chats_previos` (migración 0041). Los mensajes usan `mensajes.ganador_id` = el postulante del hilo, así que al elegirlo la conversación continúa igual.
 - La 0041 ya está aplicada en producción (5-dic-2026, con apply_migration). Pendiente: aviso por WhatsApp al postulante cuando Meta apruebe las plantillas (hoy solo push).
+
+## Avisos por WhatsApp (plantillas de Meta)
+
+- Código: `lib/whatsapp/enviar.ts` (envío protegido) y `lib/whatsapp/plantillas.ts` (catálogo, variables y reglas). Los avisos siguen saliendo por push como antes; WhatsApp se suma solo cuando su plantilla está lista.
+- Un aviso sale por WhatsApp solo si: su variable `WHATSAPP_AVISO_*_TEMPLATE` tiene el nombre de la plantilla; Meta dice que está APROBADA, es UTILITY y en español (se consulta con `WHATSAPP_BUSINESS_ACCOUNT_ID` y se guarda 15 min); la persona tiene celular válido y `usuarios.whatsapp_avisos` no está apagado; hay cupo (menos de `WHATSAPP_LIMITE_DIARIO` personas distintas en 24 h, por defecto 230; el aviso masivo de oferta urgente solo usa la mitad; máximo 6 por persona al día); y no se envió antes (clave única en `whatsapp_envios`).
+- Si Meta pasa una plantilla a MARKETING, deja de enviarse sola. Si Meta responde que está pausada o no existe, se deja de intentar 1 hora.
+- Nada de esto puede tumbar una acción del usuario ni el cron: cualquier falla queda en los logs de Vercel con "[Enganche]".
+- Orden para encender: 1) aplicar `db/migrations/0044_whatsapp_envios.sql` en Supabase; 2) en Vercel poner `WHATSAPP_BUSINESS_ACCOUNT_ID` y la variable de cada plantilla aprobada; 3) volver a desplegar.
+- Pendiente: pantalla para que cada persona apague los avisos por WhatsApp (hoy solo desde la base). La plantilla de autenticación (código de ingreso) no se pudo crear con el límite actual de mensajes; el ingreso sigue por otp.com.
