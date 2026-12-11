@@ -1,70 +1,19 @@
-// Avisos automáticos por WhatsApp — mismo patrón que el OTP de
-// lib/auth/whatsapp.ts, pero con plantillas distintas: estas son
-// categoría "Utility" en Meta Business Manager, no "Authentication" (esa
-// sigue reservada solo para el código de acceso). Mientras una plantilla
-// no exista o no esté aprobada, el aviso se registra en la consola del
-// servidor — nunca debe tumbar el cron por esto, por eso no relanza el
-// error si falla el envío real.
+// Avisos automáticos: push (como siempre) + WhatsApp con plantilla "Utility"
+// de Meta. El envío por WhatsApp pasa por lib/whatsapp/enviar.ts, que solo
+// envía si la plantilla está configurada y aprobada, hay cupo y no se envió
+// antes; si algo falla, lo deja en los logs y nunca tumba la acción ni el
+// cron. Las plantillas y sus variables de entorno están en plantillas.ts.
 import { enviarPushACelular } from "@/lib/push/enviar";
 import { textoAvisoCalificacion } from "@/lib/reglas/avisosCierre";
+import { enviarAvisoWhatsApp } from "./enviar";
 
-const GRAPH_VERSION = "v21.0";
-
-async function enviarPlantillaUtilidad(
-  celular: string,
-  template: string | undefined,
-  templateLang: string,
-  parametrosTexto: string[],
-  registroDesarrollo: string
-): Promise<void> {
-  const token = process.env.WHATSAPP_ACCESS_TOKEN;
-  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
-
-  if (!token || !phoneNumberId || !template) {
-    console.log(`[Enganche] ${registroDesarrollo}`);
-    return;
-  }
-
-  const destino = celular.replace("+", "");
-
-  try {
-    const res = await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${phoneNumberId}/messages`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        messaging_product: "whatsapp",
-        to: destino,
-        type: "template",
-        template: {
-          name: template,
-          language: { code: templateLang },
-          components: [
-            {
-              type: "body",
-              parameters: parametrosTexto.map((text) => ({ type: "text", text })),
-            },
-          ],
-        },
-      }),
-    });
-
-    if (!res.ok) {
-      const detalle = await res.text();
-      console.error(`[Enganche] Falló el envío por WhatsApp (${res.status}): ${detalle}`);
-    }
-  } catch (err) {
-    // Un aviso fallido no debe interrumpir el resto del lote del cron.
-    console.error("[Enganche] Error de red enviando aviso por WhatsApp:", err);
-  }
-}
+const DIA_MS = 24 * 60 * 60 * 1000;
 
 export async function enviarAvisoExpiracion(
   celular: string,
   sistemaOProyecto: string,
-  diasInactiva: number
+  diasInactiva: number,
+  publicacionId: string
 ): Promise<void> {
   await enviarPushACelular(celular, {
     titulo: "Tu oferta está por vencer",
@@ -72,20 +21,21 @@ export async function enviarAvisoExpiracion(
     url: "/mis-publicaciones",
     tag: "expiracion",
   });
-  await enviarPlantillaUtilidad(
+  await enviarAvisoWhatsApp({
+    aviso: "oferta_por_vencer",
     celular,
-    process.env.WHATSAPP_AVISO_EXPIRACION_TEMPLATE,
-    process.env.WHATSAPP_AVISO_EXPIRACION_TEMPLATE_LANG || "es",
-    [sistemaOProyecto, String(diasInactiva)],
-    `Aviso de expiración (WhatsApp no configurado) para ${celular}: "${sistemaOProyecto}" lleva ${diasInactiva} días sin postulantes nuevos.`
-  );
+    parametros: [sistemaOProyecto, String(diasInactiva)],
+    clave: [publicacionId],
+    ventanaMs: DIA_MS,
+  });
 }
 
 export async function enviarAvisoPostulantesPendientes(
   celular: string,
   sistemaOProyecto: string,
   diasEsperando: number,
-  postulantesPendientes: number
+  postulantesPendientes: number,
+  publicacionId: string
 ): Promise<void> {
   await enviarPushACelular(celular, {
     titulo: "Tienes postulantes esperando",
@@ -93,19 +43,20 @@ export async function enviarAvisoPostulantesPendientes(
     url: "/mis-publicaciones",
     tag: "postulantes-pendientes",
   });
-  await enviarPlantillaUtilidad(
+  await enviarAvisoWhatsApp({
+    aviso: "postulantes_esperando",
     celular,
-    process.env.WHATSAPP_AVISO_POSTULANTES_TEMPLATE,
-    process.env.WHATSAPP_AVISO_POSTULANTES_TEMPLATE_LANG || "es",
-    [sistemaOProyecto, String(diasEsperando), String(postulantesPendientes)],
-    `Aviso de postulantes esperando (WhatsApp no configurado) para ${celular}: "${sistemaOProyecto}" tiene ${postulantesPendientes} postulante(s) hace ${diasEsperando} días sin que elijas a nadie.`
-  );
+    parametros: [sistemaOProyecto, String(diasEsperando), String(postulantesPendientes)],
+    clave: [publicacionId],
+    ventanaMs: DIA_MS,
+  });
 }
 
 export async function enviarAvisoComisionPendiente(
   celular: string,
   sistemaOProyecto: string,
-  valorComision: string
+  valorComision: string,
+  publicacionId: string
 ): Promise<void> {
   const entregados = await enviarPushACelular(celular, {
     titulo: "Comisión pendiente",
@@ -116,19 +67,19 @@ export async function enviarAvisoComisionPendiente(
   if (entregados === 0) {
     console.warn(`[Enganche] La comisión pendiente de "${sistemaOProyecto}" no llegó por push (sin avisos activados). Queda visible en el inicio de la app.`);
   }
-  await enviarPlantillaUtilidad(
+  await enviarAvisoWhatsApp({
+    aviso: "comision_pendiente",
     celular,
-    process.env.WHATSAPP_AVISO_COMISION_PENDIENTE_TEMPLATE,
-    process.env.WHATSAPP_AVISO_COMISION_PENDIENTE_TEMPLATE_LANG || "es",
-    [sistemaOProyecto, valorComision],
-    `Aviso de comisión pendiente (WhatsApp no configurado) para ${celular}: debe ${valorComision} por "${sistemaOProyecto}".`
-  );
+    parametros: [sistemaOProyecto, valorComision],
+    clave: [publicacionId],
+  });
 }
 
 export async function enviarAvisoSolicitudUrgente(
   celular: string,
   sistemaOProyecto: string,
-  valor: string
+  valor: string,
+  impulsoId: string
 ): Promise<void> {
   const entregados = await enviarPushACelular(celular, {
     titulo: "Solicitud de Urgente",
@@ -136,22 +87,22 @@ export async function enviarAvisoSolicitudUrgente(
     url: "/admin",
     tag: "solicitud-urgente",
   });
-  if (entregados === 0) {
-    // Sin WhatsApp aprobado, el push es el único aviso: que quede visible en los registros.
-    console.error(`[Enganche] ALERTA: la solicitud de Urgente de "${sistemaOProyecto}" no llegó por push a ningún dispositivo de ${celular}. Revisa el panel admin.`);
-  }
-  await enviarPlantillaUtilidad(
+  const porWhatsApp = await enviarAvisoWhatsApp({
+    aviso: "solicitud_urgente",
     celular,
-    process.env.WHATSAPP_AVISO_SOLICITUD_URGENTE_TEMPLATE,
-    process.env.WHATSAPP_AVISO_SOLICITUD_URGENTE_TEMPLATE_LANG || "es",
-    [sistemaOProyecto, valor],
-    `Aviso de solicitud de "Urgente" (WhatsApp no configurado): "${sistemaOProyecto}" pidió activarlo por ${valor} — confirma el pago en el panel admin para ${celular}.`
-  );
+    parametros: [sistemaOProyecto, valor],
+    clave: [impulsoId],
+  });
+  if (entregados === 0 && porWhatsApp !== "enviado") {
+    // Ni push ni WhatsApp: que quede visible en los registros.
+    console.error(`[Enganche] ALERTA: la solicitud de Urgente de "${sistemaOProyecto}" no le llegó a un admin ni por push ni por WhatsApp. Revisa el panel admin.`);
+  }
 }
 
 export async function enviarAvisoUrgenteConfirmado(
   celular: string,
-  sistemaOProyecto: string
+  sistemaOProyecto: string,
+  publicacionId: string
 ): Promise<void> {
   await enviarPushACelular(celular, {
     titulo: "Tu oferta ya es Urgente ⚡",
@@ -159,19 +110,19 @@ export async function enviarAvisoUrgenteConfirmado(
     url: "/mis-publicaciones",
     tag: "urgente-confirmado",
   });
-  await enviarPlantillaUtilidad(
+  await enviarAvisoWhatsApp({
+    aviso: "urgente_confirmado",
     celular,
-    process.env.WHATSAPP_AVISO_URGENTE_CONFIRMADO_TEMPLATE,
-    process.env.WHATSAPP_AVISO_URGENTE_CONFIRMADO_TEMPLATE_LANG || "es",
-    [sistemaOProyecto],
-    `Aviso de "Urgente" confirmado (WhatsApp no configurado) para ${celular}: "${sistemaOProyecto}" ya está activa como urgente.`
-  );
+    parametros: [sistemaOProyecto],
+    clave: [publicacionId],
+  });
 }
 
 export async function enviarAvisoOfertaUrgenteCerca(
   celular: string,
   sistemaOProyecto: string,
-  ciudad: string
+  ciudad: string,
+  publicacionId: string
 ): Promise<void> {
   await enviarPushACelular(celular, {
     titulo: "⚡ Oferta urgente cerca de ti",
@@ -179,19 +130,19 @@ export async function enviarAvisoOfertaUrgenteCerca(
     url: "/feed",
     tag: "urgente-cerca",
   });
-  await enviarPlantillaUtilidad(
+  await enviarAvisoWhatsApp({
+    aviso: "oferta_urgente_cerca",
     celular,
-    process.env.WHATSAPP_AVISO_OFERTA_URGENTE_TEMPLATE,
-    process.env.WHATSAPP_AVISO_OFERTA_URGENTE_TEMPLATE_LANG || "es",
-    [sistemaOProyecto, ciudad],
-    `Aviso de oferta urgente cerca (WhatsApp no configurado) para ${celular}: "${sistemaOProyecto}" en ${ciudad} necesita a alguien ya.`
-  );
+    parametros: [sistemaOProyecto, ciudad],
+    clave: [publicacionId],
+  });
 }
 
 export async function enviarAvisoComisionRechazada(
   celular: string,
   sistemaOProyecto: string,
-  valorComision: string
+  valorComision: string,
+  comisionId: string
 ): Promise<void> {
   await enviarPushACelular(celular, {
     titulo: "Pago de comisión no confirmado",
@@ -199,17 +150,57 @@ export async function enviarAvisoComisionRechazada(
     url: "/",
     tag: "comision-rechazada",
   });
-  await enviarPlantillaUtilidad(
+  await enviarAvisoWhatsApp({
+    aviso: "comision_rechazada",
     celular,
-    process.env.WHATSAPP_AVISO_COMISION_RECHAZADA_TEMPLATE,
-    process.env.WHATSAPP_AVISO_COMISION_RECHAZADA_TEMPLATE_LANG || "es",
-    [sistemaOProyecto, valorComision],
-    `Aviso de comisión rechazada (WhatsApp no configurado) para ${celular}: el pago de ${valorComision} por "${sistemaOProyecto}" no fue confirmado.`
-  );
+    parametros: [sistemaOProyecto, valorComision],
+    clave: [comisionId],
+    ventanaMs: DIA_MS,
+  });
+}
+
+// Avisos nuevos por WhatsApp para eventos que hasta ahora eran solo push.
+// El push lo sigue enviando cada ruta como antes; esto solo agrega WhatsApp.
+
+// A quien publicó: alguien se postuló. Máximo un WhatsApp por oferta cada
+// 6 horas, aunque lleguen muchas postulaciones seguidas.
+export async function enviarWhatsAppNuevaPostulacion(autorId: string, sistemaOProyecto: string, publicacionId: string): Promise<void> {
+  await enviarAvisoWhatsApp({
+    aviso: "nueva_postulacion",
+    usuarioId: autorId,
+    parametros: [sistemaOProyecto],
+    clave: [publicacionId],
+    ventanaMs: 6 * 60 * 60 * 1000,
+  });
+}
+
+// Al postulante elegido. Una vez por oferta (si la reabren y lo eligen de
+// nuevo el mismo día, no se repite).
+export async function enviarWhatsAppFuisteElegido(postulanteId: string, sistemaOProyecto: string, publicacionId: string): Promise<void> {
+  await enviarAvisoWhatsApp({
+    aviso: "fuiste_elegido",
+    usuarioId: postulanteId,
+    parametros: [sistemaOProyecto],
+    clave: [publicacionId],
+    ventanaMs: DIA_MS,
+  });
+}
+
+// Mensaje nuevo en un chat: como máximo un WhatsApp por conversación cada
+// 2 horas, para no llenar de avisos a quien chatea activamente. Nunca
+// incluye el texto del mensaje.
+export async function enviarWhatsAppMensajeNuevo(destinatarioId: string, publicacionId: string, hiloId: string): Promise<void> {
+  await enviarAvisoWhatsApp({
+    aviso: "mensaje_nuevo",
+    usuarioId: destinatarioId,
+    parametros: [],
+    clave: [publicacionId, hiloId],
+    ventanaMs: 2 * 60 * 60 * 1000,
+  });
 }
 
 // Avisos del cierre y la calificación: solo push (no hay plantilla de WhatsApp
-// para esto). Un aviso fallido nunca debe tumbar la acción que lo originó.
+// para esto todavía). Un aviso fallido nunca debe tumbar la acción que lo originó.
 export async function enviarAvisoTrabajoCompletado(
   celular: string,
   sistemaOProyecto: string,

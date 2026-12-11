@@ -83,7 +83,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
     const info = await query<{ celular: string }>("select celular from usuarios where id = $1", [fila.ganador_id]);
     const ganadorInfo = info.rows[0];
     if (ganadorInfo) {
-      await enviarAvisoComisionPendiente(ganadorInfo.celular, fila.sistema_o_proyecto, formatCOP(valorComision));
+      await enviarAvisoComisionPendiente(ganadorInfo.celular, fila.sistema_o_proyecto, formatCOP(valorComision), id);
     }
   }
 

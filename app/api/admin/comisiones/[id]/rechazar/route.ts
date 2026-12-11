@@ -32,7 +32,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
   const info = await query<{ celular: string }>("select celular from usuarios where id = $1", [fila.responsable_pago_id]);
   const responsable = info.rows[0];
   if (responsable) {
-    await enviarAvisoComisionRechazada(responsable.celular, fila.sistema_o_proyecto, formatCOP(fila.valor_comision));
+    await enviarAvisoComisionRechazada(responsable.celular, fila.sistema_o_proyecto, formatCOP(fila.valor_comision), id);
   }
 
   return NextResponse.json({ ok: true });
