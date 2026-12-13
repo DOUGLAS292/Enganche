@@ -110,7 +110,7 @@ de ingreso), `otp_solicitudes_ip`, `otp_canal_elegido`.
 | `SUPABASE_SERVICE_ROLE_KEY` | Adjuntos de ofertas (secreta) | ✅ (se pegó con salto de línea; el código ya lo limpia) |
 | `WOMPI_LLAVE_PRIVADA`, `WOMPI_SECRETO_EVENTOS` | Cobros y webhook | ✅ |
 | `CRON_SECRET` | Protege el cron diario | ✅ |
-| `INTEGRACION_VENTAS_SECRETO`, `INTEGRACION_VENTAS_USUARIO_ID` | Publicar ofertas de ventas desde un sistema externo (`docs/INTEGRACION_VENTAS.md`) | ❌ por crear (PR de integración de ventas) |
+| `INTEGRACION_VENTAS_SECRETO`, `INTEGRACION_VENTAS_USUARIO_ID` | Publicar ofertas de ventas desde un sistema externo (`docs/INTEGRACION_VENTAS.md`) | ✅ creadas 13-dic-2026 (migración 0037 aplicada) |
 | `NEXT_PUBLIC_META_PIXEL_ID`, `META_CAPI_TOKEN` | Píxel y API de conversiones | ✅ |
 | `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_OTP_TEMPLATE` | Código por WhatsApp | Existen pero vacías/incompletas → canal apagado |
 | `WHATSAPP_AVISO_*_TEMPLATE` (7 avisos) | Avisos por WhatsApp | ❌ no existen → los avisos solo quedan en el log |
