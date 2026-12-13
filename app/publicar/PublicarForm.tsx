@@ -152,7 +152,7 @@ export default function PublicarForm({ adjuntosActivos }: { adjuntosActivos: boo
       </Link>
       <h1 className="titular" style={{ fontSize: 26, marginTop: 14, fontWeight: 700 }}>Publicar una oferta</h1>
       <p style={{ color: "var(--color-mist)" }}>
-        El valor lo defines tú. Los postulantes solo deciden si aceptan — no hay regateo.
+        Pon un valor justo, acorde al mercado. Enganche protege un mínimo por metro cuadrado.
       </p>
 
       <form onSubmit={enviar}>
@@ -278,7 +278,7 @@ export default function PublicarForm({ adjuntosActivos }: { adjuntosActivos: boo
 
         <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 20, fontSize: 14 }}>
           <input type="checkbox" checked={requiereSeguridad} onChange={(e) => setRequiereSeguridad(e.target.checked)} />
-          Requiere seguridad / registro de acceso
+          Requiere seguridad social al día (ARL / EPS)
         </label>
 
         {adjuntosActivos && (

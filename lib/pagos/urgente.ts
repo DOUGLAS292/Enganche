@@ -31,7 +31,7 @@ export async function confirmarImpulsoUrgentePorId(impulsoId: string): Promise<b
 
   const autor = await query<{ celular: string }>("select celular from usuarios where id = $1", [pub.autor_id]);
   if (autor.rows[0]) {
-    await enviarAvisoUrgenteConfirmado(autor.rows[0].celular, pub.sistema_o_proyecto);
+    await enviarAvisoUrgenteConfirmado(autor.rows[0].celular, pub.sistema_o_proyecto, impulso.publicacion_id);
   }
 
   // Avisa a quienes califican y están cerca: por ubicación si la oferta la
@@ -50,7 +50,7 @@ export async function confirmarImpulsoUrgentePorId(impulsoId: string): Promise<b
     [impulso.publicacion_id, pub.autor_id, pub.tipo_trabajo, RADIO_AVISO_METROS]
   );
   await Promise.all(
-    destinatarios.rows.map((d) => enviarAvisoOfertaUrgenteCerca(d.celular, pub.sistema_o_proyecto, pub.ciudad))
+    destinatarios.rows.map((d) => enviarAvisoOfertaUrgenteCerca(d.celular, pub.sistema_o_proyecto, pub.ciudad, impulso.publicacion_id))
   );
 
   return true;

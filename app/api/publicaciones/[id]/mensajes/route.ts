@@ -1,5 +1,6 @@
 import { NextResponse, after } from "next/server";
 import { enviarPushAUsuario } from "@/lib/push/enviar";
+import { enviarWhatsAppMensajeNuevo } from "@/lib/whatsapp/notificaciones";
 import { query } from "@/lib/db";
 import { obtenerUsuarioIdDeSesion } from "@/lib/auth/session";
 import { excedioLimite, registrarIntento } from "@/lib/rateLimit";
@@ -110,6 +111,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       tag: `mensaje-${id}-${acceso.hiloId}`,
     })
   );
+  after(() => enviarWhatsAppMensajeNuevo(destinatarioId, id, acceso.hiloId));
 
   return NextResponse.json({
     ok: true,

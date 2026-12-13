@@ -1,16 +1,9 @@
 import { NextResponse, after } from "next/server";
 import { query } from "@/lib/db";
 import { obtenerUsuarioIdDeSesion } from "@/lib/auth/session";
-import { regionParaCiudad, normalizarCiudad } from "@/lib/constants/regiones";
-import { excedioLimite, registrarIntento } from "@/lib/rateLimit";
-import { validarCamposOferta } from "@/lib/validation/oferta";
 import { enviarEventoServidorMeta } from "@/lib/metaCapi";
 import { randomUUID } from "node:crypto";
-
-const TIPOS_TRABAJO = ["produccion", "instalacion"];
-const NIVELES_SISTEMA = ["tradicional", "superior", "especializada"];
-const LIMITE_PUBLICACIONES = 20;
-const VENTANA_PUBLICACIONES_MS = 24 * 60 * 60 * 1000; // 1 día
+import { crearPublicacion, NIVELES_SISTEMA, TIPOS_TRABAJO } from "@/lib/publicaciones/crear";
 
 export async function GET(request: Request) {
   const usuarioId = await obtenerUsuarioIdDeSesion();
@@ -104,76 +97,14 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json().catch(() => null);
-  const tipoTrabajo = String(body?.tipoTrabajo ?? "");
-  const nivelSistema = String(body?.nivelSistema ?? "");
-  const ciudad = normalizarCiudad(String(body?.ciudad ?? ""));
-  const lat = body?.lat != null && Number.isFinite(Number(body.lat)) ? Number(body.lat) : null;
-  const lng = body?.lng != null && Number.isFinite(Number(body.lng)) ? Number(body.lng) : null;
-
-  if (!TIPOS_TRABAJO.includes(tipoTrabajo) || !NIVELES_SISTEMA.includes(nivelSistema) || !ciudad) {
-    return NextResponse.json({ ok: false, error: "Completa los campos obligatorios." }, { status: 400 });
+  const resultado = await crearPublicacion(usuarioId, body);
+  if (!resultado.ok) {
+    return NextResponse.json({ ok: false, error: resultado.error }, { status: resultado.status });
   }
-  const validacion = validarCamposOferta(body, tipoTrabajo);
-  if (!validacion.ok) {
-    return NextResponse.json({ ok: false, error: validacion.error }, { status: 400 });
-  }
-  const { sistemaOProyecto, cantidad, valorOfertado, mtr2, lugarFabricacion, fechaInicio, fechaFin, requiereSeguridad, notasAdicionales } =
-    validacion.datos;
-
-  if (await excedioLimite("publicaciones", usuarioId, LIMITE_PUBLICACIONES, VENTANA_PUBLICACIONES_MS)) {
-    return NextResponse.json(
-      { ok: false, error: "Alcanzaste el límite de publicaciones nuevas por hoy. Intenta mañana." },
-      { status: 429 }
-    );
-  }
-
-  const region = regionParaCiudad(ciudad);
-
-  const params: unknown[] = [
-    usuarioId,
-    tipoTrabajo,
-    nivelSistema,
-    sistemaOProyecto,
-    cantidad,
-    valorOfertado,
-    ciudad,
-    region,
-    fechaInicio,
-    fechaFin,
-    requiereSeguridad,
-    mtr2,
-    lugarFabricacion,
-    notasAdicionales,
-  ];
-
-  let ubicacionExpr = "null";
-  if (lat != null && lng != null) {
-    params.push(lng, lat);
-    ubicacionExpr = `ST_SetSRID(ST_MakePoint($${params.length - 1}, $${params.length}), 4326)::geography`;
-  }
-
-  const creado = await query<{ id: string }>(
-    `insert into publicaciones
-       (autor_id, tipo_trabajo, nivel_sistema, sistema_o_proyecto, cantidad,
-        valor_ofertado, ciudad, region, fecha_inicio, fecha_fin,
-        requiere_seguridad, mtr2, lugar_fabricacion, notas_adicionales, ubicacion, estado, creado_en)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, ${ubicacionExpr}, 'abierta', now())
-     returning id`,
-    params
-  );
-  await registrarIntento("publicaciones", usuarioId);
-
-  // Medición para Meta (solo servidor, sin datos personales): así los anuncios
-  // pueden optimizarse por ofertas publicadas y no solo por registros.
+  // Medición para Meta (solo servidor, sin datos personales): permite optimizar
+  // anuncios por ofertas publicadas y no solo por registros.
   after(() =>
-    enviarEventoServidorMeta({
-      request,
-      evento: "OfertaPublicada",
-      eventId: randomUUID(),
-      usuarioId,
-      datos: { content_name: tipoTrabajo },
-    })
+    enviarEventoServidorMeta({ request, evento: "OfertaPublicada", eventId: randomUUID(), usuarioId })
   );
-
-  return NextResponse.json({ ok: true, id: creado.rows[0].id });
+  return NextResponse.json({ ok: true, id: resultado.id });
 }

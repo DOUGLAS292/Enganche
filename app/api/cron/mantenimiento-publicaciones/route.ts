@@ -48,7 +48,7 @@ export async function GET(request: Request) {
   );
 
   for (const fila of porAvisarExpiracion.rows) {
-    await enviarAvisoExpiracion(fila.celular, fila.sistema_o_proyecto, fila.dias_inactiva);
+    await enviarAvisoExpiracion(fila.celular, fila.sistema_o_proyecto, fila.dias_inactiva, fila.id);
     await query("update publicaciones set aviso_expiracion_enviado = true where id = $1", [fila.id]);
   }
 
@@ -80,7 +80,7 @@ export async function GET(request: Request) {
   );
 
   for (const fila of porAvisarPostulantes.rows) {
-    await enviarAvisoPostulantesPendientes(fila.celular, fila.sistema_o_proyecto, fila.dias_esperando, fila.postulantes_pendientes);
+    await enviarAvisoPostulantesPendientes(fila.celular, fila.sistema_o_proyecto, fila.dias_esperando, fila.postulantes_pendientes, fila.id);
     await query("update publicaciones set aviso_postulantes_enviado = true where id = $1", [fila.id]);
   }
 
@@ -96,6 +96,16 @@ export async function GET(request: Request) {
   const limpiezaOtps = await query<{ celular: string }>(
     "delete from otps where expira_en < now() returning celular"
   );
+  // Registro de avisos por WhatsApp: basta con 30 días (el cupo mira 24 h y
+  // los duplicados se evitan dentro de cada ventana). Si la tabla aún no
+  // existe (migración 0044 sin aplicar), no tumba el cron.
+  let whatsappEnviosBorrados = 0;
+  try {
+    const r = await query<{ id: string }>("delete from whatsapp_envios where creado_en < now() - interval '30 days' returning id");
+    whatsappEnviosBorrados = r.rows.length;
+  } catch (err) {
+    console.warn("[Enganche] No se pudo limpiar whatsapp_envios (¿migración 0044 sin aplicar?):", (err as Error).message);
+  }
 
   return NextResponse.json({
     ok: true,
@@ -105,5 +115,6 @@ export async function GET(request: Request) {
     rateLimitsBorrados: limpiezaRateLimits.rows.length,
     otpIpBorrados: limpiezaOtpIp.rows.length,
     otpsExpiradosBorrados: limpiezaOtps.rows.length,
+    whatsappEnviosBorrados,
   });
 }

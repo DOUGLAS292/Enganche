@@ -48,7 +48,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
 
   const admins = await query<{ celular: string }>("select celular from usuarios where es_admin = true");
   await Promise.all(
-    admins.rows.map((admin) => enviarAvisoSolicitudUrgente(admin.celular, fila.sistema_o_proyecto, formatCOP(valorUrgente)))
+    admins.rows.map((admin) => enviarAvisoSolicitudUrgente(admin.celular, fila.sistema_o_proyecto, formatCOP(valorUrgente), creado.rows[0].id))
   );
 
   return NextResponse.json({ ok: true, valor: valorUrgente });

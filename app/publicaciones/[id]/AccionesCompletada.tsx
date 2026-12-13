@@ -3,6 +3,7 @@
 import { useState, type CSSProperties, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { formatCOP } from "@/lib/format";
+import { textoEstadoComision } from "@/lib/reglas/comision";
 
 type Comision = { valor_comision: number; estado: string; urlPago: string | null } | null;
 
@@ -11,13 +12,6 @@ type Garantia = {
   descripcion: string;
   estado: "abierto" | "atendido" | "no_atendido";
   fecha_reporte: string;
-};
-
-const ESTADO_COMISION: Record<string, string> = {
-  pendiente: "Pendiente de pago",
-  marcada_pagada: "Marcada como pagada — a la espera de confirmación",
-  confirmada: "Confirmada",
-  rechazada: "Rechazada — el pago no fue confirmado, vuelve a marcarla cuando lo resuelvas",
 };
 
 const ESTADO_GARANTIA: Record<string, { texto: string; color: string }> = {
@@ -153,7 +147,7 @@ export default function AccionesCompletada({
             {comisionInicial.valor_comision === 0 ? "Gratis (periodo de bienvenida)" : formatCOP(comisionInicial.valor_comision)}
           </p>
           <p style={{ margin: "2px 0 0", fontSize: 12, color: "var(--color-mist)" }}>
-            {ESTADO_COMISION[comisionInicial.estado] ?? comisionInicial.estado}
+            {textoEstadoComision(comisionInicial.valor_comision, comisionInicial.estado)}
           </p>
           {soyGanador && (comisionInicial.estado === "pendiente" || comisionInicial.estado === "rechazada") && comisionInicial.valor_comision > 0 && (
             <>

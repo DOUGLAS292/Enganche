@@ -35,10 +35,18 @@ por chat y, al terminar, se califican.
 | Urgente | Impulso pagado de la oferta: **$12.000 hasta el 22-ene-2027 (Douglas lo extendió un mes el 5-dic), luego $20.000 automáticamente** | `lib/pagos/precioUrgente.ts` |
 | Mínimos por m² | Instalación 15.000; producción en planta del ofertante 12.000; en taller del postulante 15.000. m² obligatorio | `lib/constants/precios.ts` |
 
+> Texto de marca (decisión de Douglas, 11-dic-2026): no se usa la palabra «regateo». En el formulario de publicar y en los videos se dice «Pon un valor justo, acorde al mercado. Enganche protege un mínimo por metro cuadrado». La web de inicio y `docs/SPEC.md` ya usan el mismo lenguaje («valor justo», Douglas lo aprobó el 11-dic-2026). La casilla de publicar/editar ahora dice «Requiere seguridad social al día (ARL / EPS)» (Douglas, 11-dic-2026; antes decía «seguridad / registro de acceso»; la columna sigue llamándose `requiere_seguridad`).
+
 Los pagos van por **links de pago de Wompi** (un link de un solo uso por
 comisión o Urgente) y el webhook `/api/webhooks/wompi` los confirma solo. Sin
 Wompi queda el flujo manual: el usuario marca "pagada" y el admin confirma en
 `/admin`.
+
+### Regla de cierre y calificación (Douglas, 11-dic-2026; vale para todos)
+
+- Al cerrar un trabajo el ejecutor recibe aviso push **siempre**, también con comisión $0 (mes de bienvenida). Con comisión > 0 recibe el de "Comisión pendiente".
+- Al calificar, quien recibe la calificación (autor o ejecutor) recibe aviso push, y si aún no calificó se le invita a hacerlo.
+- Con comisión $0 la pantalla dice "Sin comisión: no debes pagar nada", nunca "Pendiente de pago". Código: `lib/reglas/avisosCierre.ts`, `lib/reglas/comision.ts` (con tests).
 
 ## 2. Arquitectura
 
@@ -102,6 +110,7 @@ de ingreso), `otp_solicitudes_ip`, `otp_canal_elegido`.
 | `SUPABASE_SERVICE_ROLE_KEY` | Adjuntos de ofertas (secreta) | ✅ (se pegó con salto de línea; el código ya lo limpia) |
 | `WOMPI_LLAVE_PRIVADA`, `WOMPI_SECRETO_EVENTOS` | Cobros y webhook | ✅ |
 | `CRON_SECRET` | Protege el cron diario | ✅ |
+| `INTEGRACION_VENTAS_SECRETO`, `INTEGRACION_VENTAS_USUARIO_ID` | Publicar ofertas de ventas desde un sistema externo (`docs/INTEGRACION_VENTAS.md`) | ✅ creadas 13-dic-2026 (migración 0037 aplicada) |
 | `NEXT_PUBLIC_META_PIXEL_ID`, `META_CAPI_TOKEN` | Píxel y API de conversiones | ✅ |
 | `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_OTP_TEMPLATE` | Código por WhatsApp | Existen pero vacías/incompletas → canal apagado |
 | `WHATSAPP_AVISO_*_TEMPLATE` (7 avisos) | Avisos por WhatsApp | ❌ no existen → los avisos solo quedan en el log |

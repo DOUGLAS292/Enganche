@@ -1,5 +1,6 @@
 import { NextResponse, after } from "next/server";
 import { enviarPushAUsuario } from "@/lib/push/enviar";
+import { enviarWhatsAppFuisteElegido } from "@/lib/whatsapp/notificaciones";
 import { query } from "@/lib/db";
 import { obtenerUsuarioIdDeSesion } from "@/lib/auth/session";
 
@@ -76,6 +77,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       tag: `elegido-${id}`,
     })
   );
+  after(() => enviarWhatsAppFuisteElegido(postulanteId, fila.sistema_o_proyecto, id));
 
   return NextResponse.json({ ok: true });
 }
