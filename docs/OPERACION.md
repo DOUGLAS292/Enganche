@@ -28,3 +28,11 @@
 - Nada de esto puede tumbar una acción del usuario ni el cron: cualquier falla queda en los logs de Vercel con "[Enganche]".
 - Orden para encender: 1) aplicar `db/migrations/0044_whatsapp_envios.sql` en Supabase; 2) en Vercel poner `WHATSAPP_BUSINESS_ACCOUNT_ID` y la variable de cada plantilla aprobada; 3) volver a desplegar.
 - Cada persona apaga o enciende sus avisos por WhatsApp con el interruptor "Avisos por WhatsApp" de su perfil (`POST /api/perfil/avisos-whatsapp`). La autorización está en el registro, en la cláusula 4 de Privacidad y en la 9 de Términos; si se agrega un aviso nuevo, actualizar esas tres listas. La plantilla de autenticación (código de ingreso) no se pudo crear con el límite actual de mensajes; el ingreso sigue por otp.com.
+
+## Soporte por WhatsApp (mensajes que entran)
+
+- Webhook: `app/api/webhooks/whatsapp/route.ts` (funciones puras en `lib/whatsapp/entrantes.ts`). Guarda cada mensaje que entra al número de la API en la tabla `whatsapp_entrantes` (migración 0045, RLS sin políticas: solo el backend) y marca como `fallido` en `whatsapp_envios` los avisos que Meta reporta fallidos.
+- Necesita en Vercel: `WHATSAPP_WEBHOOK_VERIFY_TOKEN` (el mismo texto que se escribe en Meta al registrar la dirección) y `WHATSAPP_APP_SECRET` (Clave secreta de la app de Meta → Configuración → Básica). Sin la clave, el webhook responde 503 y Meta reintenta.
+- En Meta (app de la API → WhatsApp → Configuración): dirección `https://www.enganchecolombia.com/api/webhooks/whatsapp`, el token de verificación, y suscribir el campo `messages`. La cuenta de WhatsApp debe tener la app suscrita.
+- Diagnóstico: `GET /api/whatsapp/diagnostico` con `Authorization: Bearer <WHATSAPP_DIAGNOSTICO_TOKEN>` muestra qué plantillas aprobó Meta, qué avisos quedan activos y si el webhook tiene sus claves. Sin el token responde 404.
+- Todavía no hay respuesta automática (bienvenida / fuera de horario): falta que Douglas confirme el horario.
