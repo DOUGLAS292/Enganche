@@ -1,6 +1,8 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { query } from "@/lib/db";
 import { extraerEstados, extraerMensajes, tokenCoincide, verificarFirmaMeta, type AvisoMeta } from "@/lib/whatsapp/entrantes";
+import { responderMensajeSoporte } from "@/lib/whatsapp/soporte/responder";
+import { soporteActivoPara } from "@/lib/whatsapp/soporte/reglas";
 
 // Webhook de WhatsApp (Meta): recibe los mensajes que la gente le escribe al
 // número de Enganche (línea de soporte) y los estados de los avisos enviados.
@@ -8,6 +10,9 @@ import { extraerEstados, extraerMensajes, tokenCoincide, verificarFirmaMeta, typ
 // secreta de la app (WHATSAPP_APP_SECRET).
 
 export const dynamic = "force-dynamic";
+// El asistente de soporte (IA) contesta después de responderle a Meta; le
+// damos tiempo suficiente para esperar al modelo.
+export const maxDuration = 60;
 
 function enmascarar(celular: string): string {
   return `***${celular.slice(-4)}`;
@@ -54,13 +59,20 @@ export async function POST(request: Request) {
         console.warn("[Enganche] Mensaje de WhatsApp para otro número del negocio: no se guarda.");
         continue;
       }
-      await query(
+      const nuevo = await query<{ wamid: string }>(
         `insert into whatsapp_entrantes (wamid, celular, nombre, tipo, texto, recibido_en)
          values ($1, $2, $3, $4, $5, $6)
-         on conflict (wamid) do nothing`,
+         on conflict (wamid) do nothing
+         returning wamid`,
         [m.wamid, m.celular, m.nombre, m.tipo, m.texto, m.recibidoEn.toISOString()]
       );
       console.info(`[Enganche] Mensaje de soporte por WhatsApp de ${enmascarar(m.celular)} (${m.tipo}).`);
+      // Solo los mensajes nuevos (no los reintentos de Meta) reciben respuesta
+      // del asistente, y solo si está encendido (SOPORTE_IA_ACTIVO).
+      if (nuevo.rows.length > 0 && soporteActivoPara(m.celular, process.env)) {
+        const mensaje = { wamid: m.wamid, celular: m.celular, nombre: m.nombre, tipo: m.tipo, texto: m.texto };
+        after(() => responderMensajeSoporte(mensaje).then(() => undefined));
+      }
     }
 
     for (const e of extraerEstados(aviso)) {

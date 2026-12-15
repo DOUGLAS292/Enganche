@@ -114,6 +114,7 @@ de ingreso), `otp_solicitudes_ip`, `otp_canal_elegido`.
 | `NEXT_PUBLIC_META_PIXEL_ID`, `META_CAPI_TOKEN` | Píxel y API de conversiones | ✅ |
 | `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_OTP_TEMPLATE` | Código por WhatsApp | Existen pero vacías/incompletas → canal apagado |
 | `WHATSAPP_AVISO_*_TEMPLATE` (7 avisos) | Avisos por WhatsApp | ❌ no existen → los avisos solo quedan en el log |
+| `ANTHROPIC_API_KEY`, `SOPORTE_IA_ACTIVO`, `SOPORTE_IA_SOLO_PARA`, `SOPORTE_IA_MAX_DIA`, `SOPORTE_AVISO_CELULAR` | Asistente virtual de soporte por WhatsApp (`docs/OPERACION.md`) | Agregadas al código 15-dic-2026; apagado hasta que Douglas apruebe |
 
 `.env.example` documenta cada variable. Una clave `otp_test_` en producción
 apaga el SMS a propósito (dejaría entrar a cualquiera con 123456).
