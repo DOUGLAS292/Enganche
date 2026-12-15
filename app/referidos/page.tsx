@@ -21,7 +21,8 @@ export default async function ReferidosPage() {
       </Link>
       <h1 className="titular" style={{ fontSize: 26, marginTop: 14, fontWeight: 700 }}>Invita y gana</h1>
       <p style={{ color: "var(--color-mist)", marginTop: 6 }}>
-        Por cada ventanero que se registre con tu enlace y complete su perfil con foto, ganas una {premio}.
+        Invita a otros ventaneros con tu enlace. Cuando uno de ellos se registre y complete su perfil con foto, ganas una{" "}
+        {premio}. Es un solo premio por usuario, así invites a varios.
       </p>
 
       <div className="panel" style={{ marginTop: 18, padding: "16px" }}>
@@ -35,7 +36,7 @@ export default async function ReferidosPage() {
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10, marginTop: 14 }}>
         <Cifra valor={resumen.invitados} etiqueta="Se registraron con tu enlace" />
         <Cifra valor={resumen.cumplidos} etiqueta="Completaron su perfil" />
-        <Cifra valor={resumen.creditosDisponibles} etiqueta="Premios por usar" />
+        <Cifra valor={resumen.creditosDisponibles} etiqueta="Premio por usar" />
       </div>
 
       {resumen.creditosDisponibles > 0 && (
@@ -52,14 +53,15 @@ export default async function ReferidosPage() {
       <ol style={{ marginTop: 8, paddingLeft: 20, display: "flex", flexDirection: "column", gap: 6, fontSize: 14 }}>
         <li>Comparte tu enlace con otros ventaneros, por WhatsApp o como quieras.</li>
         <li>Tu colega se registra en Enganche entrando por ese enlace.</li>
-        <li>Cuando sube su foto de perfil, ganas una {premio}.</li>
+        <li>Cuando el primero de tus invitados sube su foto de perfil, ganas una {premio}.</li>
         <li>
           Con una publicación urgente, avisamos por WhatsApp a quienes están cerca y tu oferta sale de primera en el
           feed por 48 horas.
         </li>
       </ol>
       <p style={{ fontSize: 12.5, color: "var(--color-mist)", marginTop: 14 }}>
-        El premio se da una vez por cada persona nueva. No cuenta registrarse uno mismo ni cuentas repetidas.
+        El premio es uno solo por usuario, sin importar cuántos colegas se registren con tu enlace. No cuenta
+        registrarse uno mismo ni cuentas repetidas.
       </p>
     </main>
   );
