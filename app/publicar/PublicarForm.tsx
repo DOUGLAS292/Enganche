@@ -154,6 +154,13 @@ export default function PublicarForm({ adjuntosActivos }: { adjuntosActivos: boo
       <p style={{ color: "var(--color-mist)" }}>
         Pon un valor justo, acorde al mercado. Enganche protege un mínimo por metro cuadrado.
       </p>
+      <div className="panel" style={{ padding: "12px 14px", fontSize: 13, marginBottom: 6 }}>
+        <p style={{ margin: 0, fontWeight: 700 }}>Una oferta es un trabajo, no un servicio</p>
+        <p style={{ margin: "4px 0 0", color: "var(--color-mist)" }}>
+          Publica el trabajo que necesitas que otro haga, por ejemplo: “Instalar 8 ventanas S-80 en aluminio, Cali”, con cantidad, m² y ciudad.
+          No publiques tus servicios ni tu mano de obra: para eso te postulas a las ofertas de otros. Las publicaciones de servicios se cancelan.
+        </p>
+      </div>
 
       <form onSubmit={enviar}>
         <Campo etiqueta="Tipo de trabajo">
