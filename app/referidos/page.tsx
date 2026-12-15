@@ -21,8 +21,8 @@ export default async function ReferidosPage() {
       </Link>
       <h1 className="titular" style={{ fontSize: 26, marginTop: 14, fontWeight: 700 }}>Invita y gana</h1>
       <p style={{ color: "var(--color-mist)", marginTop: 6 }}>
-        Invita a otros ventaneros con tu enlace. Cuando uno de ellos se registre y complete su perfil con foto, ganas una{" "}
-        {premio}. Es un solo premio por usuario, así invites a varios.
+        Publica un trabajo nuevo de producción o de instalación e invita a otros ventaneros con tu enlace. Cuando uno de
+        ellos se registre y suba su foto de perfil, ganas una {premio}. Es un solo premio por usuario, así invites a varios.
       </p>
 
       <div className="panel" style={{ marginTop: 18, padding: "16px" }}>
@@ -53,14 +53,19 @@ export default async function ReferidosPage() {
       <ol style={{ marginTop: 8, paddingLeft: 20, display: "flex", flexDirection: "column", gap: 6, fontSize: 14 }}>
         <li>Comparte tu enlace con otros ventaneros, por WhatsApp o como quieras.</li>
         <li>Tu colega se registra en Enganche entrando por ese enlace.</li>
-        <li>Cuando el primero de tus invitados sube su foto de perfil, ganas una {premio}.</li>
+        <li>Tu colega sube su foto de perfil.</li>
+        <li>
+          Si tú publicaste al menos un trabajo nuevo de producción o de instalación desde el 15 de diciembre de 2026, ganas
+          una {premio}. Si aún no lo has hecho, la ganas apenas publiques ese trabajo. Las ofertas publicadas antes de esa
+          fecha no cuentan.
+        </li>
         <li>
           Con una publicación urgente, avisamos por WhatsApp a quienes están cerca y tu oferta sale de primera en el
           feed por 48 horas.
         </li>
       </ol>
       <p style={{ fontSize: 12.5, color: "var(--color-mist)", marginTop: 14 }}>
-        El premio es uno solo por usuario, sin importar cuántos colegas se registren con tu enlace. No cuenta
+        El premio es uno solo por usuario: una publicación urgente, sin importar cuántos colegas se registren con tu enlace. No cuenta
         registrarse uno mismo ni cuentas repetidas.
       </p>
     </main>

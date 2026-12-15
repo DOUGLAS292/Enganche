@@ -64,8 +64,8 @@ export async function POST(request: Request) {
 
   const fotoUrl = `${supabaseUrl}/storage/v1/object/public/avatares/${ruta}`;
   await query("update usuarios set foto_url = $1 where id = $2", [fotoUrl, usuarioId]);
-  // Con la foto el perfil queda completo: si llegó invitado, quien lo
-  // invitó gana su premio (solo la primera vez).
+  // Con la foto el perfil queda completo: si llegó invitado, su referido se
+  // cumple, y quien lo invitó gana el premio si ya publicó una oferta.
   await cumplirReferidoSiAplica(usuarioId);
 
   return NextResponse.json({ ok: true, fotoUrl });
