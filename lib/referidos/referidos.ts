@@ -1,5 +1,5 @@
 import { query, conTransaccion } from "@/lib/db";
-import { PREMIO_POR_REFERIDO, generarCodigoInvitacion, normalizarCodigoInvitacion, textoPremios, type TipoPremio } from "./premio";
+import { INICIO_PROMOCION_REFERIDOS, PREMIO_POR_REFERIDO, generarCodigoInvitacion, normalizarCodigoInvitacion, textoPremios, type TipoPremio } from "./premio";
 
 export const COOKIE_REFERIDO = "enganche_ref";
 export const COOKIE_REFERIDO_MAX_AGE_SEG = 60 * 60 * 24 * 30; // 30 días
@@ -71,7 +71,8 @@ export async function cumplirReferidoSiAplica(invitadoId: string, tipo: TipoPrem
 
 // Regla del premio (decisión de Douglas, 15-dic-2026): lo gana la empresa o
 // el taller ya registrado que (a) publicó al menos una oferta de trabajo, de
-// producción o de instalación, y (b) trajo al menos un referido cumplido
+// producción o de instalación, a partir del inicio de la promoción
+// (INICIO_PROMOCION_REFERIDOS; las anteriores no cuentan), y (b) trajo al menos un referido cumplido
 // (se registró con su enlace y subió foto). Es UNO solo por usuario, sin
 // importar cuántos colegas traiga (el índice de la migración 0049 lo
 // garantiza). Se llama cuando se cumple un referido y cuando el usuario
@@ -86,6 +87,7 @@ export async function otorgarPremioSiAplica(usuarioId: string, tipo: TipoPremio 
            and exists (
              select 1 from publicaciones p
              where p.autor_id = $1 and p.tipo_trabajo in ('produccion', 'instalacion')
+               and p.creado_en >= $3::timestamptz
            )
            and not exists (
              select 1 from creditos_premio cp
@@ -101,7 +103,7 @@ export async function otorgarPremioSiAplica(usuarioId: string, tipo: TipoPremio 
          returning referido_id
        )
        select e.invitado_id from elegido e join nuevo n on n.referido_id = e.id`,
-      [usuarioId, tipo]
+      [usuarioId, tipo, INICIO_PROMOCION_REFERIDOS]
     );
     const invitadoId = r.rows[0]?.invitado_id;
     if (invitadoId) {
@@ -112,7 +114,7 @@ export async function otorgarPremioSiAplica(usuarioId: string, tipo: TipoPremio 
       const quien = nombre.rows[0]?.nombre_razon_social ?? "Tu invitado";
       await query("insert into avisos_usuario (usuario_id, mensaje) values ($1, $2)", [
         usuarioId,
-        `🎁 ${quien} se registró en Enganche con tu enlace y tú ya publicaste un trabajo. Ganaste ${textoPremios(1, tipo)}. Úsala al marcar una oferta como urgente.`,
+        `🎁 ${quien} se registró en Enganche con tu enlace y tú ya publicaste un trabajo nuevo. Ganaste ${textoPremios(1, tipo)}. Úsala al marcar una oferta como urgente.`,
       ]);
     }
   } catch (err) {

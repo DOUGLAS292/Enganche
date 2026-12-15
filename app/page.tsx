@@ -229,7 +229,7 @@ export default async function Home() {
               badge={postulacionesSinVer + mensajesNuevosGanador > 0 ? postulacionesSinVer + mensajesNuevosGanador : undefined}
             />
             <TarjetaAccion href={`/perfil/${usuarioId}`} icono="⭐" titulo="Mi perfil" subtitulo="Tu reputación en el gremio" />
-            <TarjetaAccion href="/referidos" icono="🎁" titulo="Invita y gana" subtitulo="Publica un trabajo, invita a un colega y gana una urgente gratis" />
+            <TarjetaAccion href="/referidos" icono="🎁" titulo="Invita y gana" subtitulo="Publica un trabajo nuevo, invita a un colega y gana una urgente gratis" />
             {usuario.es_admin && (
               <TarjetaAccion href="/admin" icono="🛡️" titulo="Panel admin" subtitulo="Comisiones del piloto" />
             )}

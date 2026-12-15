@@ -13,6 +13,11 @@ export type TipoPremio = "urgente" | "destacada";
 // cambiar el premio basta con cambiar esta constante.
 export const PREMIO_POR_REFERIDO: TipoPremio = "urgente";
 
+// Solo cuentan para el premio las ofertas publicadas desde que arrancó la
+// promoción (decisión de Douglas, 15-dic-2026: "solo cuenta de aquí en
+// adelante la oferta nueva"). Las ofertas anteriores no cuentan.
+export const INICIO_PROMOCION_REFERIDOS = "2026-12-15T00:00:00-05:00";
+
 export const NOMBRE_PREMIO: Record<TipoPremio, { uno: string; varios: string }> = {
   urgente: { uno: "publicación urgente gratis", varios: "publicaciones urgentes gratis" },
   destacada: { uno: "publicación destacada gratis", varios: "publicaciones destacadas gratis" },
