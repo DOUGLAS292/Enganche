@@ -51,8 +51,9 @@ export async function anotarReferido(invitadoId: string, codigoCrudo: string | n
 }
 
 // Al subir la foto de perfil: si el usuario era referido de alguien y aún
-// no se había cumplido, se cumple y quien invitó gana su premio (una sola
-// vez por referido). También le deja un aviso en la app a quien invitó.
+// no se había cumplido, se cumple. Quien invitó gana su premio solo si aún
+// no tiene uno por referidos: es UNO por usuario, sin importar cuántos
+// colegas traiga. Si lo gana, le deja un aviso en la app.
 export async function cumplirReferidoSiAplica(invitadoId: string, tipo: TipoPremio = PREMIO_POR_REFERIDO): Promise<void> {
   try {
     const r = await query<{ usuario_id: string }>(
@@ -63,8 +64,12 @@ export async function cumplirReferidoSiAplica(invitadoId: string, tipo: TipoPrem
          returning id, invitador_id
        )
        insert into creditos_premio (usuario_id, tipo, referido_id)
-       select invitador_id, $2, id from cumplido
-       on conflict (referido_id) do nothing
+       select c.invitador_id, $2, c.id from cumplido c
+       where not exists (
+         select 1 from creditos_premio cp
+         where cp.usuario_id = c.invitador_id and cp.referido_id is not null
+       )
+       on conflict do nothing
        returning usuario_id`,
       [invitadoId, tipo]
     );
