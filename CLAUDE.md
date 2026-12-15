@@ -48,3 +48,9 @@ sesión de Claude empieza sin recuerdos; lo que no esté escrito aquí, en
   https://enganchecolombia.com/entrar**.
 - Al aprender algo durable (una decisión, una falla y su causa), escribirlo en
   `docs/CONTEXTO.md` o `docs/OPERACION.md` en el mismo PR.
+
+## Marca
+
+**Luci es la modelo oficial de Enganche**: toda pieza de publicidad con una
+persona usa a Luci. Identidad de marca (descripción de Luci, colores,
+tipografías y mensajes ya usados) en `marketing/marca/IDENTIDAD.md`.
