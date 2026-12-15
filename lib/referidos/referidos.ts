@@ -51,42 +51,72 @@ export async function anotarReferido(invitadoId: string, codigoCrudo: string | n
 }
 
 // Al subir la foto de perfil: si el usuario era referido de alguien y aún
-// no se había cumplido, se cumple. Quien invitó gana su premio solo si aún
-// no tiene uno por referidos: es UNO por usuario, sin importar cuántos
-// colegas traiga. Si lo gana, le deja un aviso en la app.
+// no se había cumplido, se cumple (el invitado no tiene que publicar nada).
+// Luego revisa si quien lo invitó ya gana su premio.
 export async function cumplirReferidoSiAplica(invitadoId: string, tipo: TipoPremio = PREMIO_POR_REFERIDO): Promise<void> {
   try {
-    const r = await query<{ usuario_id: string }>(
-      `with cumplido as (
-         update referidos set estado = 'cumplido', cumplido_en = now()
-         where invitado_id = $1 and estado = 'pendiente'
-           and exists (select 1 from usuarios where id = $1 and foto_url is not null)
-         returning id, invitador_id
-       )
-       insert into creditos_premio (usuario_id, tipo, referido_id)
-       select c.invitador_id, $2, c.id from cumplido c
-       where not exists (
-         select 1 from creditos_premio cp
-         where cp.usuario_id = c.invitador_id and cp.referido_id is not null
-       )
-       on conflict do nothing
-       returning usuario_id`,
-      [invitadoId, tipo]
+    const r = await query<{ invitador_id: string }>(
+      `update referidos set estado = 'cumplido', cumplido_en = now()
+       where invitado_id = $1 and estado = 'pendiente'
+         and exists (select 1 from usuarios where id = $1 and foto_url is not null)
+       returning invitador_id`,
+      [invitadoId]
     );
-    const invitadorId = r.rows[0]?.usuario_id;
-    if (invitadorId) {
+    const invitadorId = r.rows[0]?.invitador_id;
+    if (invitadorId) await otorgarPremioSiAplica(invitadorId, tipo);
+  } catch (err) {
+    console.error("[Enganche] No se pudo cumplir el referido:", err);
+  }
+}
+
+// Regla del premio (decisión de Douglas, 15-dic-2026): lo gana la empresa o
+// el taller ya registrado que (a) publicó al menos una oferta de trabajo, de
+// producción o de instalación, y (b) trajo al menos un referido cumplido
+// (se registró con su enlace y subió foto). Es UNO solo por usuario, sin
+// importar cuántos colegas traiga (el índice de la migración 0049 lo
+// garantiza). Se llama cuando se cumple un referido y cuando el usuario
+// publica una oferta, así gana el premio sin importar en qué orden haga las
+// dos cosas. Si lo gana, le deja un aviso en la app. Nunca lanza error.
+export async function otorgarPremioSiAplica(usuarioId: string, tipo: TipoPremio = PREMIO_POR_REFERIDO): Promise<void> {
+  try {
+    const r = await query<{ invitado_id: string }>(
+      `with elegido as (
+         select r.id, r.invitado_id from referidos r
+         where r.invitador_id = $1 and r.estado = 'cumplido'
+           and exists (
+             select 1 from publicaciones p
+             where p.autor_id = $1 and p.tipo_trabajo in ('produccion', 'instalacion')
+           )
+           and not exists (
+             select 1 from creditos_premio cp
+             where cp.usuario_id = $1 and cp.referido_id is not null
+           )
+         order by r.cumplido_en, r.id
+         limit 1
+       ),
+       nuevo as (
+         insert into creditos_premio (usuario_id, tipo, referido_id)
+         select $1, $2, e.id from elegido e
+         on conflict do nothing
+         returning referido_id
+       )
+       select e.invitado_id from elegido e join nuevo n on n.referido_id = e.id`,
+      [usuarioId, tipo]
+    );
+    const invitadoId = r.rows[0]?.invitado_id;
+    if (invitadoId) {
       const nombre = await query<{ nombre_razon_social: string }>(
         "select nombre_razon_social from usuarios where id = $1",
         [invitadoId]
       );
       const quien = nombre.rows[0]?.nombre_razon_social ?? "Tu invitado";
       await query("insert into avisos_usuario (usuario_id, mensaje) values ($1, $2)", [
-        invitadorId,
-        `🎁 ${quien} completó su perfil en Enganche con tu enlace. Ganaste ${textoPremios(1, tipo)}. Úsala al marcar una oferta como urgente.`,
+        usuarioId,
+        `🎁 ${quien} se registró en Enganche con tu enlace y tú ya publicaste un trabajo. Ganaste ${textoPremios(1, tipo)}. Úsala al marcar una oferta como urgente.`,
       ]);
     }
   } catch (err) {
-    console.error("[Enganche] No se pudo cumplir el referido:", err);
+    console.error("[Enganche] No se pudo otorgar el premio por referidos:", err);
   }
 }
 

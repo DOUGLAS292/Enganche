@@ -3,8 +3,9 @@
 
 export type TipoPremio = "urgente" | "destacada";
 
-// Premio que gana quien invita cuando un referido completa su perfil con
-// foto. Es UNO solo por usuario (decisión de Douglas, 15-dic-2026), así se
+// Premio que gana quien invita cuando ya publicó al menos una oferta de
+// trabajo (producción o instalación) y un referido suyo completa su perfil
+// con foto. Es UNO solo por usuario (decisión de Douglas, 15-dic-2026), así se
 // registren varios colegas con su enlace; el tope lo garantiza la base de
 // datos (migración 0049). Hoy solo existe la publicación urgente (avisa por WhatsApp a
 // los cercanos y sale de primera en el feed por 48 horas). "destacada"

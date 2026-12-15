@@ -2,6 +2,7 @@ import { query } from "@/lib/db";
 import { regionParaCiudad, normalizarCiudad } from "@/lib/constants/regiones";
 import { excedioLimite, registrarIntento } from "@/lib/rateLimit";
 import { validarCamposOferta } from "@/lib/validation/oferta";
+import { otorgarPremioSiAplica } from "@/lib/referidos/referidos";
 
 // Crear una oferta: una sola función para la pantalla "Publicar una oferta"
 // (POST /api/publicaciones) y para la integración de ventas
@@ -89,6 +90,9 @@ export async function crearPublicacion(
     params
   );
   await registrarIntento("publicaciones", usuarioId);
+  // Si quien publica ya trajo un referido cumplido, con esta oferta gana el
+  // premio por referidos (uno por usuario). Nunca bloquea la publicación.
+  await otorgarPremioSiAplica(usuarioId);
 
   return { ok: true, id: creado.rows[0].id };
 }
