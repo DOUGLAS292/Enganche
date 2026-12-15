@@ -74,6 +74,16 @@ export default async function AdminComisiones() {
   );
   const urgentes = urgentesResult.rows;
 
+  // Conversaciones de soporte con mensajes sin leer (si la tabla aún no
+  // existe, no rompe el panel).
+  const sinLeerSoporte = await query<{ n: string }>(
+    `select count(distinct e.celular)::text as n from whatsapp_entrantes e
+       left join whatsapp_soporte_lecturas l on l.celular = e.celular
+      where e.creado_en > coalesce(l.leido_hasta, 'epoch')`
+  )
+    .then((r) => Number(r.rows[0]?.n ?? 0))
+    .catch(() => 0);
+
   const totales = comisiones.reduce(
     (acc, c) => {
       acc[c.estado] += c.valor_comision;
@@ -96,6 +106,9 @@ export default async function AdminComisiones() {
       </Link>
       <Link href="/admin/ofertas" className="boton-linea" style={{ marginTop: 10, marginLeft: 8, display: "inline-block" }}>
         Ofertas publicadas
+      </Link>
+      <Link href="/admin/soporte" className="boton-linea" style={{ marginTop: 10, marginLeft: 8, display: "inline-block" }}>
+        💬 Soporte WhatsApp{sinLeerSoporte > 0 ? ` (${sinLeerSoporte})` : ""}
       </Link>
 
       <div style={{ display: "flex", gap: 10, marginTop: 16, flexWrap: "wrap" }}>

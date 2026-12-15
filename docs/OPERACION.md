@@ -33,6 +33,24 @@
 
 - Webhook: `app/api/webhooks/whatsapp/route.ts` (funciones puras en `lib/whatsapp/entrantes.ts`). Guarda cada mensaje que entra al número de la API en la tabla `whatsapp_entrantes` (migración 0045, RLS sin políticas: solo el backend) y marca como `fallido` en `whatsapp_envios` los avisos que Meta reporta fallidos.
 - Necesita en Vercel: `WHATSAPP_WEBHOOK_VERIFY_TOKEN` (el mismo texto que se escribe en Meta al registrar la dirección) y `WHATSAPP_APP_SECRET` (Clave secreta de la app de Meta → Configuración → Básica). Sin la clave, el webhook responde 503 y Meta reintenta.
-- En Meta (app de la API → WhatsApp → Configuración): dirección `https://www.enganchecolombia.com/api/webhooks/whatsapp`, el token de verificación, y suscribir el campo `messages`. La cuenta de WhatsApp debe tener la app suscrita.
+- En Meta (app de la API → WhatsApp → Configuración): dirección `https://enganchecolombia.com/api/webhooks/whatsapp` (**sin www**: www redirige y Meta no valida una dirección que redirige), el token de verificación, y suscribir el campo `messages`. La cuenta de WhatsApp debe tener la app suscrita.
 - Diagnóstico: `GET /api/whatsapp/diagnostico` con `Authorization: Bearer <WHATSAPP_DIAGNOSTICO_TOKEN>` muestra qué plantillas aprobó Meta, qué avisos quedan activos y si el webhook tiene sus claves. Sin el token responde 404.
-- Todavía no hay respuesta automática (bienvenida / fuera de horario): falta que Douglas confirme el horario.
+- Lo que hizo falta para que lleguen mensajes reales (15-dic-2026): publicar la app en Meta (en modo desarrollo solo llegan las pruebas del panel), activar «Suscribir webhooks» de la app en WhatsApp → Configuración de producción, y que `WHATSAPP_PHONE_NUMBER_ID` sea el identificador del número de soporte: si no coincide, el webhook descarta el mensaje con el aviso «Mensaje de WhatsApp para otro número del negocio».
+
+### Asistente virtual de soporte (IA)
+
+- Contesta solo los mensajes que entran, con Claude (API de Anthropic, modelo `claude-opus-5-5`). Código: `lib/whatsapp/soporte/` (`conocimiento.ts` es todo lo que sabe de Enganche: si cambia una regla o un precio, cambiarlo ahí también).
+- Responde después de contestarle a Meta (`after()`), espera 4 s para juntar varios mensajes seguidos en una sola respuesta y recuerda los últimos 7 días de cada conversación (tablas `whatsapp_entrantes` y `whatsapp_soporte_respuestas`, migración 0046).
+- Dice que es el asistente virtual de Enganche. No inventa precios ni promete cambios: pasa el caso a una persona si la piden, si hay una queja o un tema de dinero, si reportan a otro usuario o si no sabe. Al pasarlo: aviso push al admin (máximo uno cada 2 h por persona) y, si existe `SOPORTE_AVISO_CELULAR`, un WhatsApp a ese número (Meta solo lo entrega si ese número le escribió a la línea en las últimas 24 h).
+- Mensajes sin texto (audios, fotos sin texto): respuesta fija pidiendo la pregunta por escrito.
+- Variables: `ANTHROPIC_API_KEY`, `SOPORTE_IA_ACTIVO=1` para encenderlo, `SOPORTE_IA_SOLO_PARA` para probar con pocos números, `SOPORTE_IA_MAX_DIA` (40 por defecto), `SOPORTE_AVISO_CELULAR`. Sin `SOPORTE_IA_ACTIVO=1` o sin la clave no contesta nada.
+- Solo puede responder dentro de las 24 h siguientes al último mensaje de la persona (regla de Meta); como contesta en segundos, siempre está dentro.
+- Para apagarlo: quitar `SOPORTE_IA_ACTIVO` (o ponerle 0) y volver a desplegar.
+
+### Bandeja de soporte del admin y botón de WhatsApp
+
+- `/admin/soporte` (enlace en `/admin` con el número de conversaciones sin leer): lista de conversaciones, la más reciente arriba, con punto verde si hay mensajes sin leer. Abrir una conversación la marca como leída (`whatsapp_soporte_lecturas`, migración 0047).
+- Desde la conversación el admin contesta y el mensaje sale por la API desde la línea de soporte (`POST /api/admin/soporte/[celular]/responder`). Solo dentro de las 24 h siguientes al último mensaje de la persona; después la pantalla dice «Ventana cerrada» y ofrece abrir el chat desde el WhatsApp propio.
+- Cuando el admin contesta, el asistente deja quieta esa conversación `SOPORTE_IA_PAUSA_HORAS` (12 h por defecto) desde la última respuesta humana; en ese tiempo los mensajes nuevos solo generan aviso push.
+- Avisos al admin: con el asistente apagado (o en pausa por respuesta humana), cada mensaje nuevo manda un push «Soporte WhatsApp: …» que abre la conversación (máximo uno cada 30 min por número). Requiere tener los avisos activos en el celular del admin.
+- Botón flotante «¿Chateamos? Soporte» en toda la web salvo el chat y el admin (`app/BotonWhatsApp.tsx`), encima de la barra inferior cuando hay sesión. Abre `wa.me` con el número de `SOPORTE_WHATSAPP_PUBLICO`; sin esa variable no aparece (el número no va en el código porque el repo es público).

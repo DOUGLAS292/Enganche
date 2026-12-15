@@ -1157,3 +1157,36 @@ a.landing__red:hover, a.landing__red:focus-visible {
 @media (max-width: 859px) {
   .landing__vidrios span:nth-child(2), .landing__vidrios span:nth-child(4) { display: none; }
 }
+
+/* Botón flotante de soporte por WhatsApp (app/BotonWhatsApp.tsx). */
+.boton-whatsapp {
+  position: fixed;
+  right: 16px;
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px 10px 12px;
+  border-radius: 999px;
+  background: #25d366;
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+  text-decoration: none;
+  box-shadow: 0 8px 22px rgba(4, 37, 58, 0.28);
+}
+.boton-whatsapp:hover {
+  background: #1ebe5b;
+}
+.boton-whatsapp--sobre-nav {
+  bottom: calc(96px + env(safe-area-inset-bottom));
+}
+@media (max-width: 380px) {
+  .boton-whatsapp span {
+    display: none;
+  }
+  .boton-whatsapp {
+    padding: 12px;
+  }
+}
