@@ -4,6 +4,9 @@ import { obtenerUsuarioIdAdmin } from "@/lib/auth/admin";
 import { query } from "@/lib/db";
 import { formatCOP } from "@/lib/format";
 
+// Clave para agrupar ciudades: minúsculas, sin espacios a los lados y sin tildes.
+const CLAVE_CIUDAD = "translate(lower(btrim(coalesce(ciudad, ''))), 'áéíóúüñ', 'aeiouun')";
+
 export default async function AdminEstadisticas() {
   const adminId = await obtenerUsuarioIdAdmin();
   if (!adminId) {
@@ -22,6 +25,8 @@ export default async function AdminEstadisticas() {
     calidad,
     garantiasPorEstado,
     topCiudades,
+    topCiudadesUsuarios,
+    resumenCiudadesUsuarios,
     inactivosResult,
   ] = await Promise.all([
     query<{ tipo_usuario: string; total: string }>(
@@ -62,8 +67,25 @@ export default async function AdminEstadisticas() {
     query<{ estado: string; total: string }>(
       "select estado, count(*) as total from garantias group by estado"
     ),
+    // Ciudades agrupadas sin importar mayúsculas, tildes ni espacios
+    // ("Bogotá", "bogota " y "BOGOTA" suman juntas); se muestra la forma más
+    // escrita de cada una.
     query<{ ciudad: string; total: string }>(
-      "select ciudad, count(*) as total from publicaciones group by ciudad order by total desc limit 8"
+      `select (mode() within group (order by ciudad)) as ciudad, count(*) as total
+         from (select ciudad, ${CLAVE_CIUDAD} as clave from publicaciones) c
+        where clave <> ''
+        group by clave order by total desc, 1 limit 8`
+    ),
+    query<{ ciudad: string; total: string }>(
+      `select (mode() within group (order by ciudad)) as ciudad, count(*) as total
+         from (select ciudad, ${CLAVE_CIUDAD} as clave from usuarios) c
+        where clave <> ''
+        group by clave order by total desc, 1 limit 10`
+    ),
+    query<{ ciudades: string; sin_ciudad: string }>(
+      `select count(distinct clave) filter (where clave <> '') as ciudades,
+              count(*) filter (where clave = '') as sin_ciudad
+         from (select ${CLAVE_CIUDAD} as clave from usuarios) c`
     ),
     // "Desistieron": se registraron pero nunca publicaron ni se postularon a nada.
     query<{ total: string }>(
@@ -165,17 +187,43 @@ export default async function AdminEstadisticas() {
         </Grilla>
       </Seccion>
 
-      <Seccion titulo="Top ciudades">
-        <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 8 }}>
-          {topCiudades.rows.map((c) => (
-            <div key={c.ciudad} className="panel" style={{ padding: "8px 14px", display: "flex", justifyContent: "space-between" }}>
-              <span style={{ fontSize: 13 }}>{c.ciudad}</span>
-              <span style={{ fontSize: 13, fontFamily: "var(--font-mono)", fontWeight: 700 }}>{c.total}</span>
-            </div>
-          ))}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
+        <div style={{ flex: "1 1 280px", minWidth: 0 }}>
+          <Seccion titulo="Top ciudades por usuarios">
+            <p style={{ margin: "0 0 4px", fontSize: 12, color: "var(--color-mist)" }}>
+              Dónde se registra la gente (empresas, talleres e independientes): {totalUsuarios} cuentas en{" "}
+              {Number(resumenCiudadesUsuarios.rows[0]?.ciudades ?? 0)} ciudades
+              {Number(resumenCiudadesUsuarios.rows[0]?.sin_ciudad ?? 0) > 0
+                ? `, ${resumenCiudadesUsuarios.rows[0]?.sin_ciudad} sin ciudad`
+                : ""}
+              .
+            </p>
+            <ListaCiudades filas={topCiudadesUsuarios.rows} />
+          </Seccion>
         </div>
-      </Seccion>
+        <div style={{ flex: "1 1 280px", minWidth: 0 }}>
+          <Seccion titulo="Top ciudades por ofertas">
+            <p style={{ margin: "0 0 4px", fontSize: 12, color: "var(--color-mist)" }}>
+              Dónde se publican los trabajos: {totalPublicaciones} ofertas.
+            </p>
+            <ListaCiudades filas={topCiudades.rows} />
+          </Seccion>
+        </div>
+      </div>
     </main>
+  );
+}
+
+function ListaCiudades({ filas }: { filas: { ciudad: string; total: string }[] }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 8 }}>
+      {filas.map((c) => (
+        <div key={c.ciudad} className="panel" style={{ padding: "8px 14px", display: "flex", justifyContent: "space-between" }}>
+          <span style={{ fontSize: 13 }}>{c.ciudad}</span>
+          <span style={{ fontSize: 13, fontFamily: "var(--font-mono)", fontWeight: 700 }}>{c.total}</span>
+        </div>
+      ))}
+    </div>
   );
 }
 
