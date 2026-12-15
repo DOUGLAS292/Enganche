@@ -83,7 +83,8 @@ parámetro de cuerpo para el código). Ese proceso lo controla Meta y puede
 tardar de horas a un par de días — no es algo que yo pueda hacer por ti. Con
 `WHATSAPP_ACCESS_TOKEN` / `WHATSAPP_PHONE_NUMBER_ID` / `WHATSAPP_OTP_TEMPLATE`
 puestos en `.env` (o en Vercel al desplegar), el envío real se activa solo,
-sin tocar código.
+sin tocar código. Guía paso a paso, modo prueba (`WHATSAPP_OTP_SOLO_PARA`) y
+respaldo por SMS: [`docs/WHATSAPP_OTP.md`](docs/WHATSAPP_OTP.md).
 
 ### Fase 2 — Publicar + feed por cercanía ✅
 
