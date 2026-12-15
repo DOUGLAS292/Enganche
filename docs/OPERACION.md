@@ -46,3 +46,11 @@
 - Variables: `ANTHROPIC_API_KEY`, `SOPORTE_IA_ACTIVO=1` para encenderlo, `SOPORTE_IA_SOLO_PARA` para probar con pocos números, `SOPORTE_IA_MAX_DIA` (40 por defecto), `SOPORTE_AVISO_CELULAR`. Sin `SOPORTE_IA_ACTIVO=1` o sin la clave no contesta nada.
 - Solo puede responder dentro de las 24 h siguientes al último mensaje de la persona (regla de Meta); como contesta en segundos, siempre está dentro.
 - Para apagarlo: quitar `SOPORTE_IA_ACTIVO` (o ponerle 0) y volver a desplegar.
+
+### Bandeja de soporte del admin y botón de WhatsApp
+
+- `/admin/soporte` (enlace en `/admin` con el número de conversaciones sin leer): lista de conversaciones, la más reciente arriba, con punto verde si hay mensajes sin leer. Abrir una conversación la marca como leída (`whatsapp_soporte_lecturas`, migración 0047).
+- Desde la conversación el admin contesta y el mensaje sale por la API desde la línea de soporte (`POST /api/admin/soporte/[celular]/responder`). Solo dentro de las 24 h siguientes al último mensaje de la persona; después la pantalla dice «Ventana cerrada» y ofrece abrir el chat desde el WhatsApp propio.
+- Cuando el admin contesta, el asistente deja quieta esa conversación `SOPORTE_IA_PAUSA_HORAS` (12 h por defecto) desde la última respuesta humana; en ese tiempo los mensajes nuevos solo generan aviso push.
+- Avisos al admin: con el asistente apagado (o en pausa por respuesta humana), cada mensaje nuevo manda un push «Soporte WhatsApp: …» que abre la conversación (máximo uno cada 30 min por número). Requiere tener los avisos activos en el celular del admin.
+- Botón flotante «¿Chateamos? Soporte» en toda la web salvo el chat y el admin (`app/BotonWhatsApp.tsx`), encima de la barra inferior cuando hay sesión. Abre `wa.me` con el número de `SOPORTE_WHATSAPP_PUBLICO`; sin esa variable no aparece (el número no va en el código porque el repo es público).
