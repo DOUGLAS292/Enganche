@@ -6,6 +6,7 @@ import { query } from "@/lib/db";
 import { formatCOP, formatFecha } from "@/lib/format";
 import { urlLinkDePago } from "@/lib/wompi";
 import { valorUrgenteVigente } from "@/lib/pagos/precioUrgente";
+import { contarCreditosDisponibles } from "@/lib/referidos/referidos";
 import AccionesAutor from "./AccionesAutor";
 import AccionPostulante from "./AccionPostulante";
 import AccionesCompletada from "./AccionesCompletada";
@@ -180,6 +181,7 @@ export default async function PublicacionDetalle({
     [id]
   );
   const urgenteFila = urgenteResult.rows[0] ?? null;
+  const urgentesGratis = esAutor && usuarioId ? await contarCreditosDisponibles(usuarioId, "urgente") : 0;
   const urgente = urgenteFila
     ? { estado: urgenteFila.estado, valor: urgenteFila.valor, urlPago: urgenteFila.wompi_link_id ? urlLinkDePago(urgenteFila.wompi_link_id) : null }
     : null;
@@ -324,6 +326,7 @@ export default async function PublicacionDetalle({
           mensajesNuevos={mensajesNuevos}
           urgente={urgente}
           valorUrgenteActual={valorUrgenteVigente()}
+          urgentesGratis={urgentesGratis}
         />
       )}
 

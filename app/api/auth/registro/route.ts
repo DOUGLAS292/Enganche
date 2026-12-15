@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse, after } from "next/server";
+import { cookies } from "next/headers";
 import { query } from "@/lib/db";
 import { crearSesion, limpiarTelefonoVerificado, obtenerTelefonoVerificado } from "@/lib/auth/session";
 import { normalizarCiudad } from "@/lib/constants/regiones";
 import { enviarEventoServidorMeta } from "@/lib/metaCapi";
+import { COOKIE_REFERIDO, anotarReferido } from "@/lib/referidos/referidos";
 
 const TIPOS_USUARIO = ["empresa", "taller", "independiente"];
 const OFRECE = ["produccion", "instalacion", "ambos"];
@@ -72,6 +74,15 @@ export async function POST(request: Request) {
 
   await crearSesion(creado.rows[0].id);
   await limpiarTelefonoVerificado();
+
+  // Si llegó por el enlace de invitación de alguien, queda anotado como su
+  // referido (el premio se da cuando complete su perfil con foto).
+  const store = await cookies();
+  const codigoReferido = store.get(COOKIE_REFERIDO)?.value;
+  if (codigoReferido) {
+    await anotarReferido(creado.rows[0].id, codigoReferido);
+    store.delete(COOKIE_REFERIDO);
+  }
 
   // Registro para Meta también desde el servidor (API de conversiones). El
   // navegador manda el mismo evento con este eventId y Meta lo cuenta una

@@ -5,8 +5,10 @@ import { enviarAvisoSolicitudUrgente } from "@/lib/whatsapp/notificaciones";
 import { formatCOP } from "@/lib/format";
 import { crearLinkDePago } from "@/lib/wompi";
 import { valorUrgenteVigente } from "@/lib/pagos/precioUrgente";
+import { confirmarImpulsoUrgentePorId } from "@/lib/pagos/urgente";
+import { marcarUrgenteConCredito } from "@/lib/referidos/referidos";
 
-export async function POST(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const usuarioId = await obtenerUsuarioIdDeSesion();
   if (!usuarioId) {
     return NextResponse.json({ ok: false, error: "No autenticado." }, { status: 401 });
@@ -23,6 +25,23 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
   }
   if (fila.estado !== "abierta") {
     return NextResponse.json({ ok: false, error: "Solo puedes marcar como urgente una oferta abierta." }, { status: 400 });
+  }
+
+  // Urgente gratis con un premio de referidos: se confirma de una vez, sin
+  // link de pago ni aviso al admin, y se avisa a los cercanos igual que un
+  // urgente pagado.
+  const body = await request.json().catch(() => null);
+  if (body?.usarCredito === true) {
+    const resultado = await marcarUrgenteConCredito(id, usuarioId);
+    if (!resultado.ok) {
+      const error =
+        resultado.motivo === "sin_credito"
+          ? "No tienes publicaciones urgentes gratis disponibles."
+          : "Ya hay una solicitud de urgente para esta oferta.";
+      return NextResponse.json({ ok: false, error }, { status: 409 });
+    }
+    await confirmarImpulsoUrgentePorId(resultado.impulsoId);
+    return NextResponse.json({ ok: true, valor: 0 });
   }
 
   const valorUrgente = valorUrgenteVigente();

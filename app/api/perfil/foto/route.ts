@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { obtenerUsuarioIdDeSesion } from "@/lib/auth/session";
+import { cumplirReferidoSiAplica } from "@/lib/referidos/referidos";
 
 const TIPOS_PERMITIDOS = ["image/jpeg", "image/png", "image/webp"];
 const TAMANO_MAXIMO_BYTES = 5 * 1024 * 1024;
@@ -63,6 +64,9 @@ export async function POST(request: Request) {
 
   const fotoUrl = `${supabaseUrl}/storage/v1/object/public/avatares/${ruta}`;
   await query("update usuarios set foto_url = $1 where id = $2", [fotoUrl, usuarioId]);
+  // Con la foto el perfil queda completo: si llegó invitado, quien lo
+  // invitó gana su premio (solo la primera vez).
+  await cumplirReferidoSiAplica(usuarioId);
 
   return NextResponse.json({ ok: true, fotoUrl });
 }
