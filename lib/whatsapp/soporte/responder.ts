@@ -12,7 +12,9 @@ import Anthropic from "@anthropic-ai/sdk";
 import { query as queryReal } from "@/lib/db";
 import { alertarAdmins } from "@/lib/push/alertaAdmin";
 import { excedioLimite, registrarIntento } from "@/lib/rateLimit";
+import { horasPausaHumana, pausaHumanaActiva } from "./bandeja";
 import { INSTRUCCIONES_SOPORTE } from "./conocimiento";
+import { enviarTextoWhatsApp } from "./enviarTexto";
 import {
   FORMATO_RESPUESTA,
   MODELO_SOPORTE,
@@ -27,8 +29,6 @@ import {
   type TurnoModelo,
 } from "./reglas";
 
-const GRAPH = "https://graph.facebook.com/v21.0";
-const TIMEOUT_META_MS = 8000;
 // Espera corta antes de contestar: si la persona manda varios mensajes
 // seguidos, se contesta una sola vez a todos.
 const ESPERA_AGRUPAR_MS = 4000;
@@ -57,6 +57,7 @@ export type DependenciasSoporte = {
 
 export type ResultadoSoporte =
   | "apagado"
+  | "humano_atiende"
   | "agrupado"
   | "ya_respondido"
   | "limite_diario"
@@ -105,34 +106,21 @@ const depsReales: DependenciasSoporte = {
   registrarIntento,
 };
 
-async function enviarTexto(destino: string, cuerpo: string, deps: DependenciasSoporte): Promise<string | null> {
-  const token = deps.env.WHATSAPP_ACCESS_TOKEN?.trim();
-  const telefonoId = deps.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
-  const para = destino.replace(/\D/g, "");
-  if (!token || !telefonoId || para.length < 8) return null;
-  try {
-    const res = await deps.fetch(`${GRAPH}/${encodeURIComponent(telefonoId)}/messages`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        messaging_product: "whatsapp",
-        recipient_type: "individual",
-        to: para,
-        type: "text",
-        text: { preview_url: false, body: cuerpo },
-      }),
-      signal: AbortSignal.timeout(TIMEOUT_META_MS),
-    });
-    const datos = (await res.json().catch(() => ({}))) as { messages?: { id?: string }[]; error?: { code?: number } };
-    if (!res.ok) {
-      console.error(`[Enganche] Soporte IA: Meta no aceptó el mensaje a ${enmascarar(para)} (${res.status}, código ${datos.error?.code ?? "?"}).`);
-      return null;
-    }
-    return datos.messages?.[0]?.id ?? "";
-  } catch (err) {
-    console.error(`[Enganche] Soporte IA: error enviando a ${enmascarar(para)}:`, (err as Error).message);
-    return null;
-  }
+// Aviso push al admin de un mensaje nuevo que el asistente no va a contestar
+// (está apagado o una persona del equipo atiende esa conversación). Máximo
+// uno cada 30 minutos por número.
+export async function avisarMensajeNuevo(
+  m: Pick<MensajeSoporte, "celular" | "nombre" | "texto">,
+  deps: Pick<DependenciasSoporte, "alertarAdmins"> = depsReales
+): Promise<void> {
+  const vista = (m.texto ?? "(mensaje sin texto)").slice(0, 120);
+  await deps.alertarAdmins(
+    `soporte-nuevo-${m.celular}`,
+    `Soporte WhatsApp: ${m.nombre ?? "mensaje nuevo"}`,
+    vista,
+    `/admin/soporte/${m.celular.replace(/\D/g, "")}`,
+    30 * 60 * 1000
+  );
 }
 
 export async function responderMensajeSoporte(m: MensajeSoporte, deps: DependenciasSoporte = depsReales): Promise<ResultadoSoporte> {
@@ -146,6 +134,18 @@ export async function responderMensajeSoporte(m: MensajeSoporte, deps: Dependenc
 
 async function responder(m: MensajeSoporte, deps: DependenciasSoporte): Promise<ResultadoSoporte> {
   if (!soporteActivoPara(m.celular, deps.env)) return "apagado";
+
+  // Si una persona del equipo contestó hace poco desde la bandeja, el
+  // asistente no se mete en esa conversación; solo avisa al admin.
+  const humana = await deps.query<{ ultima: Date | string | null }>(
+    "select max(creado_en) as ultima from whatsapp_soporte_respuestas where celular = $1 and origen = 'humano'",
+    [m.celular]
+  );
+  const ultimaHumana = humana.rows[0]?.ultima ? new Date(humana.rows[0].ultima) : null;
+  if (pausaHumanaActiva(ultimaHumana, horasPausaHumana(deps.env))) {
+    await avisarMensajeNuevo(m, deps);
+    return "humano_atiende";
+  }
 
   // Varios mensajes seguidos: contesta solo la invocación del último.
   await deps.esperar(ESPERA_AGRUPAR_MS);
@@ -203,12 +203,12 @@ async function responder(m: MensajeSoporte, deps: DependenciasSoporte): Promise<
   }
 
   await deps.registrarIntento("soporte_ia", m.celular);
-  const wamidRespuesta = await enviarTexto(m.celular, decision.respuesta, deps);
+  const wamidRespuesta = await enviarTextoWhatsApp(m.celular, decision.respuesta, deps);
   if (wamidRespuesta === null) return "fallo_envio";
 
   await deps.query(
-    `insert into whatsapp_soporte_respuestas (celular, texto, wamid, pasar_a_humano, motivo, en_respuesta_a)
-     values ($1, $2, $3, $4, $5, $6)`,
+    `insert into whatsapp_soporte_respuestas (celular, texto, wamid, pasar_a_humano, motivo, en_respuesta_a, origen)
+     values ($1, $2, $3, $4, $5, $6, 'ia')`,
     [m.celular, decision.respuesta, wamidRespuesta || null, decision.pasarAHumano, decision.motivo || null, m.wamid]
   );
 
@@ -219,9 +219,9 @@ async function responder(m: MensajeSoporte, deps: DependenciasSoporte): Promise<
   }
 
   const resumen = `${m.nombre ?? "Alguien"} (${m.celular}): ${decision.motivo || "pide hablar con una persona"}`;
-  await deps.alertarAdmins(`soporte-${m.celular}`, "Soporte WhatsApp: necesitan una persona", resumen, "/admin", VENTANA_ALERTA_MS);
+  await deps.alertarAdmins(`soporte-${m.celular}`, "Soporte WhatsApp: necesitan una persona", resumen, `/admin/soporte/${m.celular.replace(/\D/g, "")}`, VENTANA_ALERTA_MS);
   const avisoA = deps.env.SOPORTE_AVISO_CELULAR?.trim();
-  if (avisoA) await enviarTexto(avisoA, `Soporte Enganche: ${resumen}`, deps);
+  if (avisoA) await enviarTextoWhatsApp(avisoA, `Soporte Enganche: ${resumen}`, deps);
   console.info(`[Enganche] Soporte IA pasó a una persona el caso de ${enmascarar(m.celular)}.`);
   return "pasado_a_humano";
 }

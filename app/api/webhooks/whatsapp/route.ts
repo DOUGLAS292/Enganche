@@ -1,7 +1,7 @@
 import { NextResponse, after } from "next/server";
 import { query } from "@/lib/db";
 import { extraerEstados, extraerMensajes, tokenCoincide, verificarFirmaMeta, type AvisoMeta } from "@/lib/whatsapp/entrantes";
-import { responderMensajeSoporte } from "@/lib/whatsapp/soporte/responder";
+import { avisarMensajeNuevo, responderMensajeSoporte } from "@/lib/whatsapp/soporte/responder";
 import { soporteActivoPara } from "@/lib/whatsapp/soporte/reglas";
 
 // Webhook de WhatsApp (Meta): recibe los mensajes que la gente le escribe al
@@ -69,9 +69,15 @@ export async function POST(request: Request) {
       console.info(`[Enganche] Mensaje de soporte por WhatsApp de ${enmascarar(m.celular)} (${m.tipo}).`);
       // Solo los mensajes nuevos (no los reintentos de Meta) reciben respuesta
       // del asistente, y solo si está encendido (SOPORTE_IA_ACTIVO).
-      if (nuevo.rows.length > 0 && soporteActivoPara(m.celular, process.env)) {
+      // Con el asistente apagado, el admin recibe un aviso push y contesta
+      // desde la bandeja /admin/soporte.
+      if (nuevo.rows.length > 0) {
         const mensaje = { wamid: m.wamid, celular: m.celular, nombre: m.nombre, tipo: m.tipo, texto: m.texto };
-        after(() => responderMensajeSoporte(mensaje).then(() => undefined));
+        if (soporteActivoPara(m.celular, process.env)) {
+          after(() => responderMensajeSoporte(mensaje).then(() => undefined));
+        } else {
+          after(() => avisarMensajeNuevo(mensaje));
+        }
       }
     }
 
