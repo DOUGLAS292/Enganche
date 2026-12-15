@@ -24,6 +24,7 @@ export default function AccionesAutor({
   mensajesNuevos = 0,
   urgente = null,
   valorUrgenteActual,
+  urgentesGratis = 0,
 }: {
   publicacionId: string;
   estadoPublicacion: string;
@@ -31,6 +32,7 @@ export default function AccionesAutor({
   mensajesNuevos?: number;
   urgente?: { estado: "pendiente" | "confirmada" | "rechazada"; valor: number; urlPago: string | null } | null;
   valorUrgenteActual: number;
+  urgentesGratis?: number;
 }) {
   const router = useRouter();
   const [cargando, setCargando] = useState<string | null>(null);
@@ -136,11 +138,15 @@ export default function AccionesAutor({
     }
   }
 
-  async function marcarUrgente() {
+  async function marcarUrgente(usarCredito = false) {
     setError(null);
-    setCargando("urgente");
+    setCargando(usarCredito ? "urgente-gratis" : "urgente");
     try {
-      const res = await fetch(`/api/publicaciones/${publicacionId}/urgente`, { method: "POST" });
+      const res = await fetch(`/api/publicaciones/${publicacionId}/urgente`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ usarCredito }),
+      });
       const data = await res.json();
       if (!data.ok) {
         setError(data.error ?? "No se pudo solicitar urgente.");
@@ -251,9 +257,21 @@ export default function AccionesAutor({
 
       {estadoPublicacion === "abierta" && (
         <>
+          {!urgente && urgentesGratis > 0 && (
+            <button
+              onClick={() => marcarUrgente(true)}
+              disabled={cargando === "urgente-gratis"}
+              className="boton-primario"
+              style={{ marginTop: 14, width: "100%", background: "#dc2626", borderColor: "#dc2626" }}
+            >
+              {cargando === "urgente-gratis"
+                ? "…"
+                : `🎁 Marcar como urgente gratis (te ${urgentesGratis === 1 ? "queda 1" : `quedan ${urgentesGratis}`} por referidos)`}
+            </button>
+          )}
           {!urgente && (
             <button
-              onClick={marcarUrgente}
+              onClick={() => marcarUrgente(false)}
               disabled={cargando === "urgente"}
               className="boton-linea"
               style={{ marginTop: 14, width: "100%", borderColor: "#dc2626", color: "#dc2626" }}
