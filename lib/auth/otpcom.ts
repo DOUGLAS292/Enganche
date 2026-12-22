@@ -1,6 +1,7 @@
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { alertarAdmins } from "@/lib/push/alertaAdmin";
+import { soloRecibeSms } from "@/lib/auth/soloSms";
 
 // SMS con otp.com: ellos generan, envían y comprueban el código (y cuentan los
 // intentos). Solo guardamos el otp_id que devuelve el envío, en una cookie
@@ -29,6 +30,8 @@ export function otpComConfigurado(): boolean {
   }
   return true;
 }
+
+const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function secretKey(): Uint8Array {
   const secret = process.env.AUTH_SECRET;
@@ -89,6 +92,7 @@ export async function enviarSmsOtpCom(
   // canal de otp.com (la ruta de respaldo no salta si el operador marcó el SMS como entregado).
   forzarCanal?: "whatsapp"
 ): Promise<EnvioOtpCom> {
+  if (soloRecibeSms(celular)) return enviarSoloSms(celular, clientIp, intento);
   if (forzarCanal) {
     // Camino documentado por otp.com: POST /otp/resend con el canal pedido sobre el
     // envío pendiente (el campo "channel" en /send no está documentado y otp.com
@@ -96,15 +100,94 @@ export async function enviarSmsOtpCom(
     const reenviado = await reenviarPorCanal(celular, forzarCanal);
     if (reenviado) return reenviado;
     const forzado = await enviarUnaVez(celular, clientIp, intento, forzarCanal);
-    return forzado === "no_sirve" ? { ok: false, limite: false } : forzado;
+    return "noSirve" in forzado ? { ok: false, limite: false } : forzado;
   }
   const primero = await enviarUnaVez(celular, clientIp, intento);
-  if (primero !== "no_sirve") return primero;
+  if (!("noSirve" in primero)) return primero;
   // Las Rutas de otp.com eligieron un canal que no entrega un código para
   // escribir (p. ej. WhatsApp con enlace). Para no dejar a la persona sin
   // código, se pide de nuevo forzando el SMS.
   const porSms = await enviarUnaVez(celular, clientIp, intento, "sms");
-  return porSms === "no_sirve" ? { ok: false, limite: false } : porSms;
+  return "noSirve" in porSms ? { ok: false, limite: false } : porSms;
+}
+
+// Para un celular de OTP_SOLO_SMS el código tiene que llegar por SMS aunque las
+// Rutas de otp.com elijan WhatsApp. Camino documentado por otp.com: el envío sale
+// por la ruta normal y se mueve a SMS con POST /otp/resend {"channel":"sms"},
+// que entrega un código nuevo por SMS.
+async function enviarSoloSms(celular: string, clientIp: string | undefined, intento: number): Promise<EnvioOtpCom> {
+  // Si este navegador ya tiene un envío pendiente (otro toque o "¿No te llegó?"),
+  // se mueve ese a SMS en lugar de crear otro.
+  const pendiente = await leerOtpId(celular);
+  if (pendiente) {
+    const movido = await moverASmsConEspera(celular, pendiente);
+    if (movido === "espera") return { ok: false, limite: false };
+    if (movido) return movido;
+  }
+  const envio = await enviarUnaVez(celular, clientIp, intento);
+  if ("ok" in envio && !envio.ok) return envio;
+  if ("ok" in envio && envio.entregadoPor === "sms") return envio;
+  const otpId = "noSirve" in envio ? envio.otpId : await leerOtpId(celular);
+  if (!otpId) return { ok: false, limite: false };
+  // Si no se pudo mover todavía, el envío queda guardado y el siguiente toque lo pasa a SMS.
+  if (!("ok" in envio)) await guardarOtpId(celular, otpId);
+  const movido = await moverASmsConEspera(celular, otpId);
+  return movido && movido !== "espera" ? movido : { ok: false, limite: false };
+}
+
+// Justo después de un envío otp.com puede pedir unos segundos de espera (429 con
+// Retry-After): se espera dentro del tiempo de la función y se intenta otra vez.
+// "espera" = otp.com sigue pidiendo tiempo; null = ese envío ya no se puede mover.
+async function moverASmsConEspera(celular: string, otpId: string): Promise<EnvioOtpCom | "espera" | null> {
+  const limiteMs = Date.now() + 20_000;
+  for (let vuelta = 0; vuelta < 3; vuelta++) {
+    const r = await moverASms(celular, otpId);
+    if (r.tipo === "ok") return r.envio;
+    if (r.tipo !== "espera") return null;
+    const esperaMs = (r.segundos + 1) * 1000;
+    if (Date.now() + esperaMs + TIMEOUT_ENVIO_MS > limiteMs) return "espera";
+    await esperar(esperaMs);
+  }
+  return "espera";
+}
+
+type Movida = { tipo: "ok"; envio: EnvioOtpCom } | { tipo: "espera"; segundos: number } | { tipo: "fallo" };
+
+async function moverASms(celular: string, otpId: string): Promise<Movida> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}/resend`, {
+      method: "POST",
+      headers: encabezados(),
+      body: JSON.stringify({ otp_id: otpId, channel: "sms" }),
+      signal: AbortSignal.timeout(TIMEOUT_ENVIO_MS),
+    });
+  } catch (err) {
+    console.error("[Enganche] Error de red pasando el envío a SMS con otp.com:", err);
+    return { tipo: "fallo" };
+  }
+  if (res.status === 429) {
+    const segundos = Number(res.headers.get("retry-after"));
+    console.error(`[Enganche] otp.com pidió esperar ${res.headers.get("retry-after") ?? "?"} s para pasar a SMS.`);
+    return { tipo: "espera", segundos: Number.isFinite(segundos) && segundos > 0 ? segundos : 5 };
+  }
+  if (!res.ok) {
+    console.error(`[Enganche] otp.com no pasó el envío a SMS (${res.status}): ${await res.text()}`);
+    return { tipo: "fallo" };
+  }
+  const datos = (await res.json().catch(() => null)) as {
+    otp_id?: string;
+    channel?: string;
+    completion?: string;
+    action_url?: string | null;
+  } | null;
+  if (!datos?.otp_id || datos.completion !== "code" || datos.action_url || datos.channel !== "sms") {
+    console.error(`[Enganche] otp.com no dejó el envío en SMS: canal=${datos?.channel ?? "desconocido"}`);
+    return { tipo: "fallo" };
+  }
+  console.log(`[Enganche] otp.com pasó el envío a SMS: otp_id=${datos.otp_id}`);
+  await guardarOtpId(celular, datos.otp_id);
+  return { tipo: "ok", envio: { ok: true, entregadoPor: "sms" } };
 }
 
 // Mueve el envío pendiente de este celular a otro canal (POST /otp/resend).
@@ -150,7 +233,7 @@ async function enviarUnaVez(
   clientIp: string | undefined,
   intento: number,
   canalForzado?: "sms" | "whatsapp"
-): Promise<EnvioOtpCom | "no_sirve"> {
+): Promise<EnvioOtpCom | { noSirve: true; otpId?: string }> {
   // Un doble toque en el mismo minuto repite la respuesta en lugar de cobrar dos
   // códigos. Un reenvío ("¿No te llegó?") trae otro número de intento, así que
   // sí sale un SMS nuevo aunque caiga en el mismo minuto.
@@ -205,7 +288,7 @@ async function enviarUnaVez(
   // escribir (p. ej. WhatsApp por enlace), esta pantalla no puede completarlo.
   if (!datos?.otp_id || datos.completion !== "code" || datos.action_url) {
     console.error(`[Enganche] otp.com devolvió una respuesta que no sirve para esta pantalla: ${JSON.stringify(datos)}`);
-    return "no_sirve";
+    return { noSirve: true, otpId: datos?.otp_id };
   }
 
   // Sin el celular: solo lo necesario para buscar este envío en el panel de otp.com

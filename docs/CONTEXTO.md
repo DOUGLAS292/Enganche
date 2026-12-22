@@ -142,7 +142,12 @@ apaga el SMS a propósito (dejaría entrar a cualquiera con 123456).
    "Entregado, esperando código" aunque no lleguen, así que el respaldo no
    salta solo; hay que ofrecerlo al usuario o poner WhatsApp como canal
    principal en las Rutas del panel de otp.com.
-7. Si falla el sitio o la base, `.github/workflows/salud.yml` revisa cada 30
+7. Celulares que solo reciben SMS (variable `OTP_SOLO_SMS` en Vercel, p. ej.
+   el número de la API de WhatsApp, que es la cuenta admin): el envío sale por
+   la ruta normal y se pasa a SMS con `POST /otp/resend {"channel":"sms"}`; si
+   otp.com pide esperar (429), la función espera hasta ~20 s. Log:
+   `otp.com pasó el envío a SMS: otp_id=…`.
+8. Si falla el sitio o la base, `.github/workflows/salud.yml` revisa cada 30
    minutos `/api/health` y `/entrar` y GitHub avisa por correo.
 
 **Subir fotos o adjuntos falla**: revisar `SUPABASE_URL` (debe ser la URL

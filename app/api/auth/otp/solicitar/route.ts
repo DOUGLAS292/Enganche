@@ -9,6 +9,10 @@ import { isIP } from "node:net";
 import { excedioLimite, registrarIntento } from "@/lib/rateLimit";
 import { vigilarEntregaSms } from "@/lib/auth/vigilanciaSms";
 
+// Un celular de OTP_SOLO_SMS puede esperar unos segundos a que otp.com deje pasar
+// el envío a SMS (ver otpcom.ts).
+export const maxDuration = 30;
+
 function obtenerIp(request: Request): string {
   const forwardedFor = request.headers.get("x-forwarded-for");
   return forwardedFor?.split(",")[0]?.trim() || "desconocida";
