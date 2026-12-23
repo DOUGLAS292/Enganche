@@ -32,6 +32,15 @@ export async function obtenerOCrearCodigo(usuarioId: string): Promise<string> {
   throw new Error("No se pudo generar el código de invitación.");
 }
 
+// ¿Existe un usuario con este código de invitación? Se usa para avisarle a
+// quien escribe el código a mano que lo revise, en vez de perderlo en silencio.
+export async function existeCodigoInvitacion(codigoCrudo: string | null | undefined): Promise<boolean> {
+  const codigo = normalizarCodigoInvitacion(codigoCrudo);
+  if (!codigo) return false;
+  const r = await query("select 1 from usuarios where codigo_invitacion = $1", [codigo]);
+  return (r.rowCount ?? 0) > 0;
+}
+
 // Al crear la cuenta: si la persona llegó por un enlace de invitación,
 // la anota como referida de quien la invitó. Nunca bloquea el registro.
 export async function anotarReferido(invitadoId: string, codigoCrudo: string | null | undefined): Promise<void> {

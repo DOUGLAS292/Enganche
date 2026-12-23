@@ -29,6 +29,7 @@ test("referidos: acepta el código en minúsculas o con espacios y rechaza basur
 test("referidos: enlace y mensaje para compartir llevan el código", () => {
   assert.equal(enlaceInvitacion("ABCD234"), "https://enganchecolombia.com/i/ABCD234");
   assert.match(mensajeParaCompartir("ABCD234"), /enganchecolombia\.com\/i\/ABCD234/);
+  assert.match(mensajeParaCompartir("ABCD234"), /escribe mi código ABCD234/);
 });
 
 test("referidos: texto del premio en singular y plural", () => {

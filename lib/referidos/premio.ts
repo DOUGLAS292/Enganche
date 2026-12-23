@@ -57,10 +57,15 @@ export function enlaceInvitacion(codigo: string): string {
   return `${URL_BASE}/i/${codigo}`;
 }
 
+// El mensaje lleva el enlace y también el código escrito: si el colega abre
+// el enlace en el navegador de WhatsApp y se registra en otro (Chrome o la
+// app instalada), el enlace no lo acompaña, pero el código lo puede escribir
+// él mismo en el registro.
 export function mensajeParaCompartir(codigo: string): string {
   return (
     "Te invito a Enganche, la aplicación para ventaneros creada por ventaneros: " +
     "ahí encuentras trabajos de fabricación e instalación de aluminio y vidrio cerca de ti. " +
-    `Regístrate con mi enlace: ${enlaceInvitacion(codigo)}`
+    `Regístrate con mi enlace: ${enlaceInvitacion(codigo)} ` +
+    `o escribe mi código ${codigo} al crear tu cuenta.`
   );
 }
