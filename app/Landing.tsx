@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { formatCOP } from "@/lib/format";
-import { valorUrgenteVigente } from "@/lib/pagos/precioUrgente";
+import { URGENTE_GRATIS_HASTA, urgenteEsGratis, valorUrgenteVigente } from "@/lib/pagos/precioUrgente";
 import InstalarApp from "./InstalarApp";
 import DemoCelular from "./DemoCelular";
 import RevelarAlBajar from "./RevelarAlBajar";
@@ -113,7 +113,8 @@ function Redes({ compacta = false }: { compacta?: boolean }) {
 }
 
 export default function Landing() {
-  const precioUrgente = formatCOP(valorUrgenteVigente());
+  const urgenteGratis = urgenteEsGratis();
+  const precioUrgente = urgenteGratis ? "Gratis" : formatCOP(valorUrgenteVigente());
 
   return (
     <div className="landing">
@@ -317,6 +318,7 @@ export default function Landing() {
             <p className="landing__cobro-t">⚡ Urgente (opcional)</p>
             <p className="landing__cobro-v">{precioUrgente}</p>
             <ul>
+              {urgenteGratis && <li><Check />Hasta el {URGENTE_GRATIS_HASTA}</li>}
               <li><Check />Aviso inmediato en el celular</li>
               <li><Check />A ejecutores cerca de tu obra</li>
               <li><Check />Insignia Urgente en tu oferta</li>

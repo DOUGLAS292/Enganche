@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-export default function AccionesAdminUrgente({ impulsoId }: { impulsoId: string }) {
+export default function AccionesAdminUrgente({ impulsoId, gratis }: { impulsoId: string; gratis: boolean }) {
   const router = useRouter();
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,7 +36,7 @@ export default function AccionesAdminUrgente({ impulsoId }: { impulsoId: string 
           className="boton-linea"
           style={{ flex: 1, borderColor: "#15803d", color: "#15803d" }}
         >
-          {cargando ? "…" : "Confirmar pago y avisar"}
+          {cargando ? "…" : gratis ? "Aprobar y avisar" : "Confirmar pago y avisar"}
         </button>
         <button
           onClick={() => accionar("rechazar")}

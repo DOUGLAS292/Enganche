@@ -5,7 +5,7 @@ import { obtenerUsuarioIdDeSesion } from "@/lib/auth/session";
 import { query } from "@/lib/db";
 import { formatCOP, formatFecha } from "@/lib/format";
 import { urlLinkDePago } from "@/lib/wompi";
-import { valorUrgenteVigente } from "@/lib/pagos/precioUrgente";
+import { URGENTE_GRATIS_HASTA, solicitudUrgenteEsGratis, urgenteEsGratis, valorUrgenteVigente } from "@/lib/pagos/precioUrgente";
 import { contarCreditosDisponibles } from "@/lib/referidos/referidos";
 import AccionesAutor from "./AccionesAutor";
 import AccionPostulante from "./AccionPostulante";
@@ -176,14 +176,22 @@ export default async function PublicacionDetalle({
   let garantias: { id: string; descripcion: string; estado: "abierto" | "atendido" | "no_atendido"; fecha_reporte: string }[] = [];
   let mensajesNuevos = 0;
 
-  const urgenteResult = await query<{ estado: "pendiente" | "confirmada" | "rechazada"; valor: number; wompi_link_id: string | null }>(
-    "select estado, valor, wompi_link_id from impulsos_urgentes where publicacion_id = $1",
+  const urgenteResult = await query<{ estado: "pendiente" | "confirmada" | "rechazada"; valor: number; wompi_link_id: string | null; creado_en: string }>(
+    "select estado, valor, wompi_link_id, creado_en from impulsos_urgentes where publicacion_id = $1",
     [id]
   );
   const urgenteFila = urgenteResult.rows[0] ?? null;
-  const urgentesGratis = esAutor && usuarioId ? await contarCreditosDisponibles(usuarioId, "urgente") : 0;
+  const urgenteGratisHasta = urgenteEsGratis() ? URGENTE_GRATIS_HASTA : null;
+  // Mientras el Urgente sea gratis para todos no se ofrece gastar el premio de referidos.
+  const urgentesGratis = esAutor && usuarioId && !urgenteGratisHasta ? await contarCreditosDisponibles(usuarioId, "urgente") : 0;
+  const solicitudGratis = urgenteFila ? solicitudUrgenteEsGratis(urgenteFila) : false;
   const urgente = urgenteFila
-    ? { estado: urgenteFila.estado, valor: urgenteFila.valor, urlPago: urgenteFila.wompi_link_id ? urlLinkDePago(urgenteFila.wompi_link_id) : null }
+    ? {
+        estado: urgenteFila.estado,
+        valor: urgenteFila.valor,
+        gratis: solicitudGratis,
+        urlPago: urgenteFila.wompi_link_id && !solicitudGratis ? urlLinkDePago(urgenteFila.wompi_link_id) : null,
+      }
     : null;
 
   if ((esAutor || esGanador) && publicacion.ganador_id) {
@@ -326,6 +334,7 @@ export default async function PublicacionDetalle({
           mensajesNuevos={mensajesNuevos}
           urgente={urgente}
           valorUrgenteActual={valorUrgenteVigente()}
+          urgenteGratisHasta={urgenteGratisHasta}
           urgentesGratis={urgentesGratis}
         />
       )}
