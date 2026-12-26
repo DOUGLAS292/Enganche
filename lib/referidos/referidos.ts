@@ -1,4 +1,5 @@
 import { query, conTransaccion } from "@/lib/db";
+import { URGENTE_GRATIS_HASTA, urgenteEsGratis } from "@/lib/pagos/precioUrgente";
 import { INICIO_PROMOCION_REFERIDOS, PREMIO_POR_REFERIDO, generarCodigoInvitacion, normalizarCodigoInvitacion, textoPremios, type TipoPremio } from "./premio";
 
 export const COOKIE_REFERIDO = "enganche_ref";
@@ -123,7 +124,11 @@ export async function otorgarPremioSiAplica(usuarioId: string, tipo: TipoPremio 
       const quien = nombre.rows[0]?.nombre_razon_social ?? "Tu invitado";
       await query("insert into avisos_usuario (usuario_id, mensaje) values ($1, $2)", [
         usuarioId,
-        `🎁 ${quien} se registró en Enganche con tu enlace y tú ya publicaste un trabajo nuevo. Ganaste ${textoPremios(1, tipo)}. Úsala al marcar una oferta como urgente.`,
+        `🎁 ${quien} se registró en Enganche con tu enlace y tú ya publicaste un trabajo nuevo. Ganaste ${textoPremios(1, tipo)}. ${
+          urgenteEsGratis()
+            ? `Te la guardamos: hasta el ${URGENTE_GRATIS_HASTA} el Urgente es gratis para todos.`
+            : "Úsala al marcar una oferta como urgente."
+        }`,
       ]);
     }
   } catch (err) {

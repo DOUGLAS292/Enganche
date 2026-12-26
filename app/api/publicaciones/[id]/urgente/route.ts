@@ -4,7 +4,7 @@ import { obtenerUsuarioIdDeSesion } from "@/lib/auth/session";
 import { enviarAvisoSolicitudUrgente } from "@/lib/whatsapp/notificaciones";
 import { formatCOP } from "@/lib/format";
 import { crearLinkDePago } from "@/lib/wompi";
-import { valorUrgenteVigente } from "@/lib/pagos/precioUrgente";
+import { urgenteEsGratis, valorUrgenteVigente } from "@/lib/pagos/precioUrgente";
 import { confirmarImpulsoUrgentePorId } from "@/lib/pagos/urgente";
 import { marcarUrgenteConCredito } from "@/lib/referidos/referidos";
 
@@ -29,9 +29,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   // Urgente gratis con un premio de referidos: se confirma de una vez, sin
   // link de pago ni aviso al admin, y se avisa a los cercanos igual que un
-  // urgente pagado.
+  // urgente pagado. Mientras el Urgente sea gratis para todos, el premio no se
+  // gasta: la solicitud sigue el camino normal y el crédito queda guardado.
+  const gratis = urgenteEsGratis();
   const body = await request.json().catch(() => null);
-  if (body?.usarCredito === true) {
+  if (body?.usarCredito === true && !gratis) {
     const resultado = await marcarUrgenteConCredito(id, usuarioId);
     if (!resultado.ok) {
       const error =
@@ -57,17 +59,21 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return NextResponse.json({ ok: false, error: "Ya hay una solicitud de urgente para esta oferta." }, { status: 409 });
   }
 
-  const linkId = await crearLinkDePago({
-    nombre: `Urgente Enganche - ${fila.sistema_o_proyecto}`,
-    montoEnCentavos: valorUrgente * 100,
-  });
-  if (linkId) {
-    await query("update impulsos_urgentes set wompi_link_id = $1 where id = $2", [linkId, creado.rows[0].id]);
+  // Gratis: sin link de Wompi. Queda pendiente hasta que el admin la apruebe en
+  // el panel, y ahí se avisa a los cercanos.
+  if (!gratis) {
+    const linkId = await crearLinkDePago({
+      nombre: `Urgente Enganche - ${fila.sistema_o_proyecto}`,
+      montoEnCentavos: valorUrgente * 100,
+    });
+    if (linkId) {
+      await query("update impulsos_urgentes set wompi_link_id = $1 where id = $2", [linkId, creado.rows[0].id]);
+    }
   }
 
   const admins = await query<{ celular: string }>("select celular from usuarios where es_admin = true");
   await Promise.all(
-    admins.rows.map((admin) => enviarAvisoSolicitudUrgente(admin.celular, fila.sistema_o_proyecto, formatCOP(valorUrgente), creado.rows[0].id))
+    admins.rows.map((admin) => enviarAvisoSolicitudUrgente(admin.celular, fila.sistema_o_proyecto, gratis ? "$0 (gratis)" : formatCOP(valorUrgente), creado.rows[0].id))
   );
 
   return NextResponse.json({ ok: true, valor: valorUrgente });

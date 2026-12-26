@@ -24,14 +24,17 @@ export default function AccionesAutor({
   mensajesNuevos = 0,
   urgente = null,
   valorUrgenteActual,
+  urgenteGratisHasta = null,
   urgentesGratis = 0,
 }: {
   publicacionId: string;
   estadoPublicacion: string;
   postulantesIniciales: Postulante[];
   mensajesNuevos?: number;
-  urgente?: { estado: "pendiente" | "confirmada" | "rechazada"; valor: number; urlPago: string | null } | null;
+  urgente?: { estado: "pendiente" | "confirmada" | "rechazada"; valor: number; gratis: boolean; urlPago: string | null } | null;
   valorUrgenteActual: number;
+  // "22 de enero de 2027" mientras el Urgente sea gratis para todos; null cuando se cobra.
+  urgenteGratisHasta?: string | null;
   urgentesGratis?: number;
 }) {
   const router = useRouter();
@@ -276,10 +279,28 @@ export default function AccionesAutor({
               className="boton-linea"
               style={{ marginTop: 14, width: "100%", borderColor: "#dc2626", color: "#dc2626" }}
             >
-              {cargando === "urgente" ? "…" : `🚨 Marcar como urgente (${formatCOP(valorUrgenteActual)})`}
+              {cargando === "urgente"
+                ? "…"
+                : `🚨 Marcar como urgente (${urgenteGratisHasta ? "gratis" : formatCOP(valorUrgenteActual)})`}
             </button>
           )}
-          {urgente?.estado === "pendiente" && (
+          {!urgente && urgenteGratisHasta && (
+            <p style={{ margin: "6px 0 0", fontSize: 12, color: "var(--color-mist)", textAlign: "center" }}>
+              Gratis hasta el {urgenteGratisHasta}.
+            </p>
+          )}
+          {urgente?.estado === "pendiente" && urgente.gratis && (
+            <div className="panel" role="status" style={{ marginTop: 14, padding: "12px 14px", borderColor: "#dc2626" }}>
+              <p style={{ margin: 0, fontSize: 14, fontWeight: 700, color: "var(--color-texto)" }}>
+                🚨 Tu oferta quedó registrada como urgente, gratis{urgenteGratisHasta ? ` hasta el ${urgenteGratisHasta}` : ""}.
+              </p>
+              <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--color-mist)" }}>
+                No tienes que pagar nada. La estamos revisando: apenas la aprobemos, tu oferta sale de primera por 48
+                horas y avisamos a quienes están cerca y tienen los avisos activados.
+              </p>
+            </div>
+          )}
+          {urgente?.estado === "pendiente" && !urgente.gratis && (
             <div style={{ marginTop: 14 }}>
               <p style={{ margin: 0, fontSize: 12, color: "var(--color-mist)" }}>
                 🚨 Urgente solicitado ({formatCOP(urgente.valor)}) — esperando confirmación de pago.
@@ -293,12 +314,15 @@ export default function AccionesAutor({
           )}
           {urgente?.estado === "confirmada" && (
             <p style={{ marginTop: 14, fontSize: 12, color: "#dc2626", fontWeight: 700 }}>
-              🚨 Urgente activo — se avisó a los postulantes cercanos.
+              🚨 Urgente aprobado: tu oferta sale de primera por 48 horas desde la aprobación, y ya avisamos a quienes
+              están cerca y tienen los avisos activados.
             </p>
           )}
           {urgente?.estado === "rechazada" && (
             <p style={{ marginTop: 14, fontSize: 12, color: "var(--color-mist)" }}>
-              La solicitud de urgente fue rechazada (no se confirmó el pago).
+              {urgente.gratis
+                ? "No aprobamos el Urgente para esta oferta. Tu oferta sigue publicada y recibe postulaciones como siempre."
+                : "La solicitud de urgente fue rechazada (no se confirmó el pago)."}
             </p>
           )}
           <div style={{ marginTop: 8, display: "flex", gap: 8 }}>
