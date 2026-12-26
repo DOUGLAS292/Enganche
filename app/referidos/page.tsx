@@ -3,6 +3,7 @@ import Link from "next/link";
 import { obtenerUsuarioIdDeSesion } from "@/lib/auth/session";
 import { resumenReferidos } from "@/lib/referidos/referidos";
 import { NOMBRE_PREMIO, PREMIO_POR_REFERIDO, enlaceInvitacion, mensajeParaCompartir, textoPremios } from "@/lib/referidos/premio";
+import { URGENTE_GRATIS_HASTA, urgenteEsGratis } from "@/lib/pagos/precioUrgente";
 import CompartirEnlace from "./CompartirEnlace";
 
 export default async function ReferidosPage() {
@@ -41,11 +42,20 @@ export default async function ReferidosPage() {
 
       {resumen.creditosDisponibles > 0 && (
         <p className="panel" style={{ marginTop: 14, padding: "12px 16px", fontSize: 14 }}>
-          🎁 Tienes {textoPremios(resumen.creditosDisponibles)}. Úsala en{" "}
-          <Link href="/mis-publicaciones" style={{ color: "var(--color-azul-suave)" }}>
-            Mis publicaciones
-          </Link>
-          : abre una oferta abierta y toca &quot;Marcar como urgente gratis&quot;.
+          🎁 Tienes {textoPremios(resumen.creditosDisponibles)}.{" "}
+          {urgenteEsGratis() ? (
+            <>
+              Te la guardamos: hasta el {URGENTE_GRATIS_HASTA} el Urgente es gratis para todos, así que no la gastas todavía.
+            </>
+          ) : (
+            <>
+              Úsala en{" "}
+              <Link href="/mis-publicaciones" style={{ color: "var(--color-azul-suave)" }}>
+                Mis publicaciones
+              </Link>
+              : abre una oferta abierta y toca &quot;Marcar como urgente gratis&quot;.
+            </>
+          )}
         </p>
       )}
 

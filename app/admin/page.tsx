@@ -3,6 +3,7 @@ import Link from "next/link";
 import { obtenerUsuarioIdAdmin } from "@/lib/auth/admin";
 import { query } from "@/lib/db";
 import { formatCOP, formatFecha } from "@/lib/format";
+import { solicitudUrgenteEsGratis } from "@/lib/pagos/precioUrgente";
 import AccionesAdmin from "./AccionesAdmin";
 import AccionesAdminUrgente from "./AccionesAdminUrgente";
 
@@ -168,6 +169,7 @@ export default async function AdminComisiones() {
       <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
         {urgentes.map((u) => {
           const estado = ESTADO_URGENTE_ETIQUETA[u.estado];
+          const gratis = solicitudUrgenteEsGratis(u);
           return (
             <div key={u.id} className="panel" style={{ padding: "12px 14px" }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
@@ -183,11 +185,13 @@ export default async function AdminComisiones() {
                   </p>
                 </div>
                 <div style={{ textAlign: "right", flexShrink: 0 }}>
-                  <p style={{ margin: 0, fontSize: 16, fontWeight: 700, fontFamily: "var(--font-mono)" }}>{formatCOP(u.valor)}</p>
+                  <p style={{ margin: 0, fontSize: 16, fontWeight: 700, fontFamily: "var(--font-mono)" }}>
+                    {Number(u.valor) === 0 || (u.estado === "pendiente" && gratis) ? "Gratis" : formatCOP(u.valor)}
+                  </p>
                   <p style={{ margin: "2px 0 0", fontSize: 11, fontWeight: 700, color: estado.color }}>{estado.texto}</p>
                 </div>
               </div>
-              {u.estado === "pendiente" && <AccionesAdminUrgente impulsoId={u.id} />}
+              {u.estado === "pendiente" && <AccionesAdminUrgente impulsoId={u.id} gratis={gratis} />}
             </div>
           );
         })}
