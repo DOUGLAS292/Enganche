@@ -1,6 +1,8 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { query } from "@/lib/db";
 import { obtenerUsuarioIdDeSesion } from "@/lib/auth/session";
+import { enviarEventoServidorMeta } from "@/lib/metaCapi";
+import { randomUUID } from "node:crypto";
 import { crearPublicacion, NIVELES_SISTEMA, TIPOS_TRABAJO } from "@/lib/publicaciones/crear";
 
 export async function GET(request: Request) {
@@ -99,5 +101,10 @@ export async function POST(request: Request) {
   if (!resultado.ok) {
     return NextResponse.json({ ok: false, error: resultado.error }, { status: resultado.status });
   }
+  // Medición para Meta (solo servidor, sin datos personales): permite optimizar
+  // anuncios por ofertas publicadas y no solo por registros.
+  after(() =>
+    enviarEventoServidorMeta({ request, evento: "OfertaPublicada", eventId: randomUUID(), usuarioId })
+  );
   return NextResponse.json({ ok: true, id: resultado.id });
 }
