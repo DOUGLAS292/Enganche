@@ -175,6 +175,17 @@ eventos sin firma válida.
   respaldo. **Al 5-dic 02:45 UTC seguía sin resolverse**: 15 pedidos desde las
   2 PM del 4-dic y 0 códigos escritos. Detalle: [`OPERACION.md`](OPERACION.md).
 
+- **27 dic 2026**: al aprobar un Urgente en una ciudad con muchos usuarios,
+  parte de los avisos a los cercanos no salió (`timeout exceeded when trying to
+  connect`). Causa: se lanzaba un aviso por persona, todos a la vez, y cada uno
+  hacía sus propias consultas; con 5 conexiones y la base en otra región, la
+  fila pasaba de los 5 s de espera. Ahora una consulta trae todos los
+  dispositivos y otra anota el resultado. **Regla: para avisar a varias
+  personas usar `enviarPushAUsuarios` (`lib/push/enviar.ts`) o `conLimite`
+  (`lib/conLimite.ts`), nunca `Promise.all` con un envío por persona.** El log
+  de cada Urgente dice cuántas personas había cerca, cuántos dispositivos
+  tenían avisos activos y a cuántos llegó.
+
 ## 6. Estado y pendientes (5-dic-2026)
 
 **PRs abiertos (borrador)**

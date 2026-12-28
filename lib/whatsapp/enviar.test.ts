@@ -1,6 +1,6 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { _limpiarCacheParaPruebas, enviarAvisoWhatsApp, type Dependencias } from "./enviar";
+import { _limpiarCacheParaPruebas, avisoWhatsAppDisponible, enviarAvisoWhatsApp, type Dependencias } from "./enviar";
 
 // Base de datos y Meta simuladas: nada sale a la red.
 type Envio = { clave: string; celular: string; estado: string; codigo?: string };
@@ -193,4 +193,25 @@ test("avisos masivos solo usan la mitad del cupo", async () => {
     await enviarAvisoWhatsApp({ aviso: "oferta_urgente_cerca", celular: "+573001112233", parametros: ["Fachada", "Cali"], clave: ["pub-9"] }, deps),
     "limite_masivo"
   );
+});
+
+test("aviso masivo: con la plantilla en MARKETING se sabe con una sola pregunta a Meta y sin tocar la base", async () => {
+  const { deps, llamadasMeta } = escenario({
+    plantilla: { name: "enganche_oferta_urgente_cerca", status: "APPROVED", category: "MARKETING", language: "es" },
+  });
+  deps.query = async () => {
+    throw new Error("no debe consultar la base");
+  };
+  assert.equal(await avisoWhatsAppDisponible("oferta_urgente_cerca", deps), false);
+  assert.equal(llamadasMeta.length, 1);
+});
+
+test("aviso masivo: disponible si la plantilla está aprobada y es UTILITY; no lo está sin configurar", async () => {
+  const lista = escenario({
+    plantilla: { name: "enganche_oferta_urgente_cerca", status: "APPROVED", category: "UTILITY", language: "es" },
+  });
+  assert.equal(await avisoWhatsAppDisponible("oferta_urgente_cerca", lista.deps), true);
+  const sin = escenario({ env: { WHATSAPP_AVISO_OFERTA_URGENTE_TEMPLATE: undefined } });
+  assert.equal(await avisoWhatsAppDisponible("oferta_urgente_cerca", sin.deps), false);
+  assert.equal(sin.llamadasMeta.length, 0);
 });
