@@ -144,6 +144,16 @@ export async function enviarAvisoWhatsApp(
   }
 }
 
+// Para avisos masivos: revisa UNA vez, sin tocar la base, si este aviso puede
+// salir hoy por WhatsApp (configurado, y plantilla aprobada y UTILITY). Así no
+// se consulta a cada persona cuando de todos modos no va a salir ninguno.
+export async function avisoWhatsAppDisponible(aviso: ClaveAviso, deps: Dependencias = depsReales): Promise<boolean> {
+  const { env } = deps;
+  const plantilla = nombrePlantilla(aviso, env);
+  if (!env.WHATSAPP_ACCESS_TOKEN?.trim() || !env.WHATSAPP_PHONE_NUMBER_ID?.trim() || !plantilla) return false;
+  return (await plantillaVerificada(plantilla, deps)) === true;
+}
+
 async function enviar(p: PeticionAviso, deps: Dependencias): Promise<ResultadoWhatsApp> {
   const { env } = deps;
   const definicion = AVISOS[p.aviso];

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { query, conTransaccion } from "@/lib/db";
 import { validarCamposOferta } from "@/lib/validation/oferta";
-import { enviarPushAUsuario } from "@/lib/push/enviar";
+import { enviarPushAUsuarios } from "@/lib/push/enviar";
 import { formatCOP } from "@/lib/format";
 import { obtenerUsuarioIdDeSesion } from "@/lib/auth/session";
 import { validarNotaAdicional } from "@/lib/validation/notasAdicionales";
@@ -233,10 +233,9 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       cambios.valor_ofertado && avisan.length === 1
         ? `El valor ahora es ${formatCOP(d.valorOfertado)}. Revisa si sigues interesado.`
         : `Cambió: ${lista}. Revisa si sigues interesado.`;
-    await Promise.all(
-      postulantes.rows.map((p) =>
-        enviarPushAUsuario(p.postulante_id, { titulo: "Una oferta a la que te postulaste cambió", cuerpo, url: `/publicaciones/${id}`, tag: `oferta-editada-${id}` })
-      )
+    await enviarPushAUsuarios(
+      postulantes.rows.map((p) => p.postulante_id),
+      { titulo: "Una oferta a la que te postulaste cambió", cuerpo, url: `/publicaciones/${id}`, tag: `oferta-editada-${id}` }
     );
   }
 

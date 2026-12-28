@@ -3,11 +3,15 @@
 // envía si la plantilla está configurada y aprobada, hay cupo y no se envió
 // antes; si algo falla, lo deja en los logs y nunca tumba la acción ni el
 // cron. Las plantillas y sus variables de entorno están en plantillas.ts.
-import { enviarPushACelular } from "@/lib/push/enviar";
+import { conLimite } from "@/lib/conLimite";
+import { enviarPushACelular, enviarPushAUsuarios } from "@/lib/push/enviar";
 import { textoAvisoCalificacion } from "@/lib/reglas/avisosCierre";
-import { enviarAvisoWhatsApp } from "./enviar";
+import { avisoWhatsAppDisponible, enviarAvisoWhatsApp } from "./enviar";
 
 const DIA_MS = 24 * 60 * 60 * 1000;
+// Avisos masivos por WhatsApp a la vez: cada uno hace varias consultas, y el
+// pool tiene 5 conexiones que también usa el resto de la app.
+const WHATSAPP_MASIVO_A_LA_VEZ = 2;
 
 export async function enviarAvisoExpiracion(
   celular: string,
@@ -118,24 +122,34 @@ export async function enviarAvisoUrgenteConfirmado(
   });
 }
 
+// Aviso masivo: puede ir a cientos de personas (ver enviarPushAUsuarios).
 export async function enviarAvisoOfertaUrgenteCerca(
-  celular: string,
+  destinatarios: { id: string; celular: string }[],
   sistemaOProyecto: string,
   ciudad: string,
   publicacionId: string
 ): Promise<void> {
-  await enviarPushACelular(celular, {
-    titulo: "⚡ Oferta urgente cerca de ti",
-    cuerpo: `"${sistemaOProyecto}" en ${ciudad} necesita a alguien ya.`,
-    url: "/feed",
-    tag: "urgente-cerca",
-  });
-  await enviarAvisoWhatsApp({
-    aviso: "oferta_urgente_cerca",
-    celular,
-    parametros: [sistemaOProyecto, ciudad],
-    clave: [publicacionId],
-  });
+  const push = await enviarPushAUsuarios(
+    destinatarios.map((d) => d.id),
+    {
+      titulo: "⚡ Oferta urgente cerca de ti",
+      cuerpo: `"${sistemaOProyecto}" en ${ciudad} necesita a alguien ya.`,
+      url: "/feed",
+      tag: "urgente-cerca",
+    }
+  );
+  console.info(
+    `[Enganche] Urgente ${publicacionId}: ${destinatarios.length} personas cerca, ${push.dispositivos} dispositivos con avisos activos, ${push.entregados} entregados.`
+  );
+  if (destinatarios.length === 0 || !(await avisoWhatsAppDisponible("oferta_urgente_cerca"))) return;
+  await conLimite(destinatarios, WHATSAPP_MASIVO_A_LA_VEZ, (d) =>
+    enviarAvisoWhatsApp({
+      aviso: "oferta_urgente_cerca",
+      celular: d.celular,
+      parametros: [sistemaOProyecto, ciudad],
+      clave: [publicacionId],
+    })
+  );
 }
 
 export async function enviarAvisoComisionRechazada(
