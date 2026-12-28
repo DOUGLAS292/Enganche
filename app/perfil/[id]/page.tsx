@@ -5,6 +5,7 @@ import { query } from "@/lib/db";
 import { formatFecha } from "@/lib/format";
 import SubirFotoBoton from "./SubirFotoBoton";
 import EditarPerfilBoton from "./EditarPerfilBoton";
+import AvisosWhatsAppInterruptor from "./AvisosWhatsAppInterruptor";
 
 const TIPO_USUARIO_ETIQUETA: Record<string, string> = {
   empresa: "Empresa",
@@ -93,6 +94,11 @@ export default async function PerfilPage({ params }: { params: Promise<{ id: str
       : null;
 
   const esMiPropioPerfil = id === usuarioId;
+  // Solo en el propio perfil: si los avisos por WhatsApp están encendidos.
+  const avisosWhatsApp = esMiPropioPerfil
+    ? (await query<{ whatsapp_avisos: boolean }>("select whatsapp_avisos from usuarios where id = $1", [usuarioId])).rows[0]
+        ?.whatsapp_avisos !== false
+    : false;
 
   return (
     <main className="reticula" style={{ maxWidth: 560, margin: "0 auto", padding: "32px 20px 80px" }}>
@@ -152,6 +158,7 @@ export default async function PerfilPage({ params }: { params: Promise<{ id: str
               anosExperiencia: perfil.anos_experiencia != null ? String(perfil.anos_experiencia) : "",
             }}
           />
+          <AvisosWhatsAppInterruptor activoInicial={avisosWhatsApp} />
         </>
       )}
 

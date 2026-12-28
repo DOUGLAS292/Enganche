@@ -140,7 +140,10 @@ export default function RegistroForm({ celular }: { celular: string }) {
             </Link>{" "}
             de Enganche, incluyendo el tratamiento de mis datos personales y que la plataforma
             solo intermedia el contacto entre las partes, sin responder por la calidad del
-            trabajo ni por los pagos acordados entre ellas.
+            trabajo ni por los pagos acordados entre ellas. También acepto recibir por WhatsApp
+            los códigos de ingreso y avisos de mi actividad (postulaciones, cuando me eligen,
+            mensajes del chat, ofertas por vencer y comisiones). Puedo apagar esos avisos cuando
+            quiera desde mi perfil.
           </span>
         </label>
 
