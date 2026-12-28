@@ -17,7 +17,7 @@ const OFRECE = [
   { valor: "ambos", etiqueta: "Ambos" },
 ] as const;
 
-export default function RegistroForm({ celular }: { celular: string }) {
+export default function RegistroForm({ celular, codigoInicial = "" }: { celular: string; codigoInicial?: string }) {
   const router = useRouter();
   const [tipoUsuario, setTipoUsuario] = useState<string>("independiente");
   const [ofrece, setOfrece] = useState<string>("instalacion");
@@ -26,6 +26,7 @@ export default function RegistroForm({ celular }: { celular: string }) {
   const [documento, setDocumento] = useState("");
   const [sistemaLinea, setSistemaLinea] = useState("");
   const [anosExperiencia, setAnosExperiencia] = useState("");
+  const [codigoInvitacion, setCodigoInvitacion] = useState(codigoInicial);
   const [aceptaTerminos, setAceptaTerminos] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [cargando, setCargando] = useState(false);
@@ -63,6 +64,7 @@ export default function RegistroForm({ celular }: { celular: string }) {
           documento: documento || undefined,
           sistemaLinea: sistemaLinea || undefined,
           anosExperiencia: anosExperiencia || undefined,
+          codigoInvitacion: codigoInvitacion.trim() || undefined,
           aceptaTerminos,
         }),
       });
@@ -120,6 +122,18 @@ export default function RegistroForm({ celular }: { celular: string }) {
 
         <Campo etiqueta="Años de experiencia (opcional)">
           <input type="number" min={0} value={anosExperiencia} onChange={(e) => setAnosExperiencia(e.target.value)} className="input-vidrio" />
+        </Campo>
+
+        <Campo etiqueta="Código de quien te invitó (opcional)">
+          <input
+            value={codigoInvitacion}
+            onChange={(e) => setCodigoInvitacion(e.target.value.toUpperCase().replace(/\s/g, "").slice(0, 7))}
+            className="input-vidrio"
+            placeholder="Ej: ABCD234"
+            autoCapitalize="characters"
+            autoComplete="off"
+            maxLength={7}
+          />
         </Campo>
 
         <label style={terminosLabel}>

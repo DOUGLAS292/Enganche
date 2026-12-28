@@ -10,6 +10,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ codi
   const respuesta = NextResponse.redirect(new URL("/", request.url));
   const limpio = normalizarCodigoInvitacion(codigo);
   if (limpio) {
+    // Una línea por visita al enlace, para poder medir cuántas invitaciones
+    // se abren (el código no es un dato personal).
+    console.info(`[Enganche] referido: visita al enlace de invitación ${limpio}`);
     respuesta.cookies.set(COOKIE_REFERIDO, limpio, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
